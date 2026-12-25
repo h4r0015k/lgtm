@@ -39,7 +39,7 @@ npx tsc --noEmit && npm run build
 ```
 
 ## Contributing New PRs
-PR scenarios live in `src/data/prs/`. TypeScript (`tier1*`–`tier3*`) is active in `v0.1.0`; `Go` and `Python` slots are reserved in `src/types/setup.ts` for future community packs.
+PR scenarios live in `src/data/prs/`. TypeScript (`tier1*`–`tier3*`) is active in `v0.2.0`; `Go` and `Python` slots are reserved in `src/types/setup.ts` for future community packs.
 
 ## License
 [MIT](./LICENSE) — made by [nikhilsahani.com](https://nikhilsahani.com)
