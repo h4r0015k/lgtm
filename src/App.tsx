@@ -49,6 +49,31 @@ function readStoredSetup(): SetupId {
   return 'loft';
 }
 
+function dismissBootLoader(): void {
+  const loader = document.getElementById('boot-loader');
+  if (!loader || loader.classList.contains('is-hidden')) return;
+  const status = document.getElementById('boot-status');
+  if (status) status.textContent = 'Ready';
+  loader.classList.add('is-hidden');
+  let removed = false;
+  const cleanup = () => {
+    if (removed) return;
+    removed = true;
+    loader.remove();
+  };
+  loader.addEventListener('transitionend', cleanup, { once: true });
+  window.setTimeout(cleanup, 420);
+}
+
+function showBootError(message: string): void {
+  const loader = document.getElementById('boot-loader');
+  if (!loader) return;
+  const status = document.getElementById('boot-status');
+  if (status) status.textContent = message;
+  const track = loader.querySelector('.boot-track');
+  if (track instanceof HTMLElement) track.style.display = 'none';
+}
+
 export default function App() {
   const initialShared =
     typeof window !== 'undefined' ? decodeScoreFromSearch(window.location.search) : null;
@@ -62,12 +87,17 @@ export default function App() {
   const [needsLogin, setNeedsLogin] = createSignal(false);
   const [muted, setMuted] = createSignal(isAudioMuted());
   const [volume, setVolume] = createSignal(getAudioVolume());
+  const [sceneReady, setSceneReady] = createSignal(false);
 
   const ambientBed = createAmbientBed();
   let viewportRef: HTMLDivElement | undefined;
   let scene: WorkstationScene | undefined;
   let hasPlayedSitSound = false;
   let wakeTimer: number | undefined;
+  let mountRafId: number | undefined;
+  let readyDelayTimer: number | undefined;
+  let failsafeTimer: number | undefined;
+  let settled = false;
 
   const clearWakeTimer = () => {
     if (wakeTimer !== undefined) {
@@ -204,15 +234,48 @@ export default function App() {
       macScreenEl,
     );
 
-    scene = new WorkstationScene({
-      container: viewportRef,
-      macScreenEl,
-      initialTheme: setup(),
-      initialTrophies: readCareerProfile().trophies,
+    const markSceneReady = () => {
+      if (settled) return;
+      settled = true;
+      window.clearTimeout(failsafeTimer);
+      setSceneReady(true);
+      dismissBootLoader();
+    };
+
+    const mountTime = performance.now();
+    const minFloor = initialShared ? 0 : 280;
+    failsafeTimer = window.setTimeout(markSceneReady, 4500);
+
+    mountRafId = requestAnimationFrame(() => {
+      if (!viewportRef) return;
+      try {
+        scene = new WorkstationScene({
+          container: viewportRef,
+          macScreenEl,
+          initialTheme: setup(),
+          initialTrophies: readCareerProfile().trophies,
+          onFirstFrame: () => {
+            const fontsReady = document.fonts?.ready ?? Promise.resolve();
+            const fontCap = new Promise<void>((r) => window.setTimeout(r, 600));
+            void Promise.race([fontsReady, fontCap]).then(() => {
+              const remaining = Math.max(0, minFloor - (performance.now() - mountTime));
+              if (remaining > 0) {
+                readyDelayTimer = window.setTimeout(markSceneReady, remaining);
+              } else {
+                markSceneReady();
+              }
+            });
+          },
+        });
+      } catch {
+        window.clearTimeout(failsafeTimer);
+        showBootError('WebGL is required to run the 3D desk.');
+        return;
+      }
+      if (cameraMode() === 'focus') {
+        scene.setMode('focus', true);
+      }
     });
-    if (cameraMode() === 'focus') {
-      scene.setMode('focus', true);
-    }
 
     const stopUnlockSub = onAudioUnlocked(() => ambientBed.start(setup()));
     const onGestureUnlock = () => unlockAudio();
@@ -220,6 +283,7 @@ export default function App() {
     window.addEventListener('keydown', onGestureUnlock, { once: true });
 
     const onKeyDown = (e: KeyboardEvent) => {
+      if (!sceneReady()) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -236,6 +300,9 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
 
     onCleanup(() => {
+      if (mountRafId !== undefined) cancelAnimationFrame(mountRafId);
+      window.clearTimeout(readyDelayTimer);
+      window.clearTimeout(failsafeTimer);
       clearWakeTimer();
       stopUnlockSub();
       window.removeEventListener('pointerdown', onGestureUnlock);
@@ -277,7 +344,7 @@ export default function App() {
       class="relative h-screen w-screen overflow-hidden bg-[#161310]"
     >
       <div ref={viewportRef} class="absolute inset-0" />
-      <Show when={cameraMode() === 'menu'}>
+      <Show when={sceneReady() && cameraMode() === 'menu'}>
         <RightStartPanel
           setup={setup()}
           language={language()}

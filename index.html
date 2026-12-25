@@ -84,11 +84,103 @@
       href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
+    <style>
+      #boot-loader {
+        position: fixed;
+        inset: 0;
+        z-index: 9999;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        background: var(--boot-bg, #1c1714);
+        opacity: 1;
+        transition: opacity 320ms ease-out;
+        user-select: none;
+      }
+      #boot-loader.is-hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      .boot-card {
+        width: 220px;
+        font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+      }
+      .boot-wordmark {
+        margin: 0;
+        font-size: 34px;
+        font-weight: 600;
+        letter-spacing: -0.025em;
+        line-height: 1;
+        color: #fffdf9;
+      }
+      .boot-rule {
+        margin-top: 12px;
+        width: 32px;
+        height: 2px;
+        background: var(--boot-accent, #c44536);
+      }
+      .boot-track {
+        margin-top: 22px;
+        width: 100%;
+        height: 2px;
+        overflow: hidden;
+        background: rgba(255, 255, 255, 0.09);
+      }
+      .boot-bar {
+        width: 42%;
+        height: 100%;
+        background: var(--boot-accent, #c44536);
+        animation: lgtm-boot-sweep 1.2s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+      }
+      .boot-status {
+        margin: 12px 0 0;
+        font-size: 12px;
+        color: #9c968b;
+        letter-spacing: 0.01em;
+      }
+      @keyframes lgtm-boot-sweep {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(260%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        .boot-bar {
+          animation: none;
+          width: 55%;
+          opacity: 0.7;
+        }
+      }
+    </style>
     <script defer src="https://cloud.umami.is/script.js" data-website-id="17effa21-8dd3-4992-af5e-b51e2f83e7f9" data-domains="nikhilsahani.com"></script>
   </head>
   <body class="m-0 overflow-hidden bg-[#14110f] text-[#ece8df] antialiased selection:bg-[#c84336]/30">
+    <div id="boot-loader" role="status" aria-live="polite" aria-label="Loading workstation">
+      <div class="boot-card">
+        <p class="boot-wordmark">LGTM?</p>
+        <div class="boot-rule"></div>
+        <div class="boot-track"><div class="boot-bar"></div></div>
+        <p id="boot-status" class="boot-status">Loading workstation...</p>
+      </div>
+    </div>
+    <script>
+      try {
+        var s = localStorage.getItem('lgtm:setup');
+        var el = document.getElementById('boot-loader');
+        if (el && (s === 'studio' || s === 'work')) {
+          el.style.setProperty('--boot-bg', '#181c22');
+          el.style.setProperty('--boot-accent', '#487696');
+        } else if (el && (s === 'nightshift' || s === 'hacker')) {
+          el.style.setProperty('--boot-bg', '#111318');
+          el.style.setProperty('--boot-accent', '#d98236');
+        }
+      } catch (e) {}
+    </script>
     <div id="root"></div>
     <noscript>
+      <style>#boot-loader{display:none!important;}</style>
       <main style="max-width:680px;margin:64px auto;padding:0 24px;font-family:monospace;line-height:1.6;">
         <h1>LGTM? — AI Pull Request Review Game</h1>
         <p>

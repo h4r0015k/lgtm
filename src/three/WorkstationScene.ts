@@ -40,6 +40,7 @@ export interface SceneOptions {
   macScreenEl: HTMLElement;
   initialTheme: SetupId;
   initialTrophies?: DeskTrophies;
+  onFirstFrame?: () => void;
 }
 
 export class WorkstationScene {
@@ -76,6 +77,8 @@ export class WorkstationScene {
   private pointerY = 0;
   private rafId = 0;
   private disposed = false;
+  private readonly onFirstFrame?: () => void;
+  private hasNotifiedFirstFrame = false;
   private readonly clock = new THREE.Clock();
   private readonly currentCamPos = new THREE.Vector3(...MENU_CAMERA_POS);
   private readonly currentTarget = new THREE.Vector3(...MENU_CAMERA_TARGET);
@@ -92,6 +95,7 @@ export class WorkstationScene {
 
   constructor(opts: SceneOptions) {
     this.container = opts.container;
+    this.onFirstFrame = opts.onFirstFrame;
     const width = opts.container.clientWidth || window.innerWidth;
     const height = opts.container.clientHeight || window.innerHeight;
 
@@ -335,6 +339,15 @@ export class WorkstationScene {
     this.props.pagerLedMat.color.copy(Math.sin(elapsed * ledRate) > 0.2 ? ledTarget : this.dimLedColor);
     this.webglRenderer.render(this.scene, this.camera);
     this.cssRenderer.render(this.cssScene, this.camera);
+    if (!this.hasNotifiedFirstFrame) {
+      this.hasNotifiedFirstFrame = true;
+      const cb = this.onFirstFrame;
+      if (cb) {
+        requestAnimationFrame(() => {
+          if (!this.disposed) cb();
+        });
+      }
+    }
   };
 
   dispose(): void {
