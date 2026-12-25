@@ -23,8 +23,33 @@ export interface PrFileDiff {
   lines: DiffLine[];
 }
 
+export interface PrVariant {
+  title?: string;
+  summary?: string;
+  checks?: string;
+  files: PrFileDiff[];
+  verdict: PrVerdict;
+  category: PrCategory;
+  postMortem: string;
+  fallout: string;
+}
+
+export interface PrScenario {
+  id: string;
+  tier: PrTier;
+  author: string;
+  branch: string;
+  title: string;
+  summary: string;
+  checks: string;
+  buggy: PrVariant;
+  clean: PrVariant;
+  fakeFix?: PrVariant;
+}
+
 export interface PullRequest {
   id: string;
+  scenarioId: string;
   tier: PrTier;
   title: string;
   author: string;
@@ -41,4 +66,8 @@ export interface PullRequest {
 export interface ScheduledPr extends PullRequest {
   prNumber: number;
   day: number;
+  round?: 1 | 2;
+  round2Kind?: 'fixed' | 'fake_fix';
+  followUpCommit?: string;
+  followUpNote?: string;
 }
