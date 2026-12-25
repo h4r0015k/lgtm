@@ -20,6 +20,7 @@ import {
   playReviewPass,
   playStartTransition,
 } from './lib/audio/foley';
+import { readCareerProfile } from './lib/careerProfile';
 import { computeGrade } from './lib/reviewEngine';
 import {
   DEFAULT_REVIEWER_NAME,
@@ -111,6 +112,7 @@ export default function App() {
     }
     scene?.pulseKeys(3);
     scene?.setPagerAlert(false);
+    scene?.setBossTension(false);
     setGameMode(mode);
     setNeedsLogin(true);
     setCameraMode('focus');
@@ -129,6 +131,8 @@ export default function App() {
     unlockAudio();
     playBackToDesk();
     scene?.setPagerAlert(false);
+    scene?.setBossTension(false);
+    scene?.setTrophies(readCareerProfile().trophies);
     setScreenAwake(false);
     setNeedsLogin(false);
     setCameraMode('menu');
@@ -193,6 +197,8 @@ export default function App() {
           onPlaySharedChallenge={playSharedChallenge}
           onExitSharedScore={exitSharedScore}
           onAlertStateChange={(alert) => scene?.setPagerAlert(alert)}
+          onBossModeChange={(boss) => scene?.setBossTension(boss)}
+          onTrophiesUpdated={(trophies) => scene?.setTrophies(trophies)}
         />
       ),
       macScreenEl,
@@ -202,6 +208,7 @@ export default function App() {
       container: viewportRef,
       macScreenEl,
       initialTheme: setup(),
+      initialTrophies: readCareerProfile().trophies,
     });
     if (cameraMode() === 'focus') {
       scene.setMode('focus', true);

@@ -1,4 +1,9 @@
-import { For } from 'solid-js';
+import { For, Show } from 'solid-js';
+import {
+  ACHIEVEMENT_META,
+  type CareerDelta,
+  TROPHY_LABELS,
+} from '../../lib/careerProfile';
 import { computeGrade, formatDuration, type RunHistoryEntry } from '../../lib/reviewEngine';
 import type { ShareSummaryData } from '../../lib/share/formatShareText';
 import type { GameMode } from '../../types/setup';
@@ -16,6 +21,7 @@ export interface RunSummaryViewProps {
   bestScore: number;
   totalElapsedSec: number;
   history: RunHistoryEntry[];
+  careerDelta: CareerDelta | null;
   accent: string;
   onNewRun: () => void;
   onBackToDesk: () => void;
@@ -136,6 +142,53 @@ export function RunSummaryView(props: RunSummaryViewProps) {
                 </div>
               </div>
             </div>
+
+            <Show when={props.careerDelta}>
+              {(cd) => (
+                <div class="mt-3 rounded border border-white/10 bg-black/25 px-3.5 py-2.5 text-[12px]">
+                  <div class="flex items-center justify-between gap-2">
+                    <span class="font-semibold text-[#efeae0]">
+                      {cd().nextRank.level} &middot; {cd().nextRank.title}
+                    </span>
+                    <div class="flex items-center gap-2">
+                      <Show when={cd().leveledUp}>
+                        <span class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
+                          Rank Up!
+                        </span>
+                      </Show>
+                      <span class="text-emerald-300">+{cd().xpGained} XP</span>
+                    </div>
+                  </div>
+                  <div class="mt-1.5 h-1.5 w-full overflow-hidden rounded-full bg-white/10">
+                    <div
+                      class="h-full rounded-full transition-all duration-500"
+                      style={{
+                        width: `${cd().nextRank.progressPct}%`,
+                        'background-color': props.accent,
+                      }}
+                    />
+                  </div>
+                  <Show when={cd().newTrophies.length > 0 || cd().newAchievements.length > 0}>
+                    <div class="mt-2 flex flex-wrap gap-1.5">
+                      <For each={cd().newTrophies}>
+                        {(trophy) => (
+                          <span class="rounded border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200">
+                            Desk Unlock: {TROPHY_LABELS[trophy]}
+                          </span>
+                        )}
+                      </For>
+                      <For each={cd().newAchievements}>
+                        {(ach) => (
+                          <span class="rounded border border-emerald-400/35 bg-emerald-500/15 px-2 py-0.5 text-[11px] text-emerald-200">
+                            {ACHIEVEMENT_META[ach].title}
+                          </span>
+                        )}
+                      </For>
+                    </div>
+                  </Show>
+                </div>
+              )}
+            </Show>
           </div>
 
           <ShareBar data={shareData()} />
@@ -183,7 +236,7 @@ export function RunSummaryView(props: RunSummaryViewProps) {
                       {entry.elapsedSec >= 60 ? formatDuration(entry.elapsedSec) : `${entry.elapsedSec}s`}
                     </span>
                     <span class={`w-10 text-right ${entry.correct ? 'text-emerald-300' : 'text-rose-300/90'}`}>
-                      {entry.correct ? `+${entry.points}` : '-1'}
+                      {entry.correct ? `+${entry.points}` : entry.confident ? '-2' : '-1'}
                     </span>
                   </div>
                 </div>

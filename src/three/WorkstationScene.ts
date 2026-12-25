@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import { CSS3DObject, CSS3DRenderer } from 'three/examples/jsm/renderers/CSS3DRenderer.js';
+import type { DeskTrophies } from '../lib/careerProfile';
 import type { CameraMode, SetupId } from '../types/setup';
 import { applyDeskTheme } from './applyTheme';
 import { buildChair } from './buildChair';
@@ -10,6 +11,7 @@ import { buildInputGear } from './buildInputGear';
 import { buildLamp } from './buildLamp';
 import { buildRoom } from './buildRoom';
 import { buildSmallProps } from './buildSmallProps';
+import { buildTrophies } from './buildTrophies';
 import {
   CAMERA_FOV_DEG,
   CHAIR_POS,
@@ -37,6 +39,7 @@ export interface SceneOptions {
   container: HTMLElement;
   macScreenEl: HTMLElement;
   initialTheme: SetupId;
+  initialTrophies?: DeskTrophies;
 }
 
 export class WorkstationScene {
@@ -52,6 +55,7 @@ export class WorkstationScene {
   private readonly lamp = buildLamp();
   private readonly props = buildDeskProps();
   private readonly smallProps = buildSmallProps();
+  private readonly trophies = buildTrophies();
   private readonly chair = buildChair();
   private readonly envRT: THREE.WebGLRenderTarget;
   private readonly deskMat: THREE.MeshStandardMaterial;
@@ -61,6 +65,8 @@ export class WorkstationScene {
   private readonly rimLight = new THREE.DirectionalLight('#b4c6d9', 1.05);
   private readonly wallGlowLight = new THREE.PointLight('#ffcf96', 3.8, 7, 1.6);
 
+  private activeTheme: SetupId = 'loft';
+  private bossTension = false;
   private mode: CameraMode = 'menu';
   private focusBlend = 0;
   private hasPlayedSitIntro = false;
@@ -125,6 +131,7 @@ export class WorkstationScene {
       this.lamp.group,
       this.props.group,
       this.smallProps.group,
+      this.trophies.deskGroup,
       this.chair.group,
     );
 
@@ -133,6 +140,9 @@ export class WorkstationScene {
     this.cssScene.add(this.cssObject);
 
     this.applyTheme(opts.initialTheme);
+    if (opts.initialTrophies) {
+      this.trophies.setUnlocked(opts.initialTrophies);
+    }
     this.syncCssScreenTransform();
 
     window.addEventListener('resize', this.handleResize);
@@ -141,6 +151,7 @@ export class WorkstationScene {
   }
 
   applyTheme(themeId: SetupId): void {
+    this.activeTheme = themeId;
     applyDeskTheme(
       {
         scene: this.scene,
@@ -159,6 +170,26 @@ export class WorkstationScene {
       },
       DESK_THEMES[themeId],
     );
+    if (this.bossTension) {
+      this.wallGlowLight.color.set('#e05b46');
+      this.wallGlowLight.intensity = DESK_THEMES[themeId].wallGlowIntensity * 1.18;
+    }
+  }
+
+  setTrophies(trophies: DeskTrophies): void {
+    this.trophies.setUnlocked(trophies);
+  }
+
+  setBossTension(active: boolean): void {
+    if (this.bossTension === active) return;
+    this.bossTension = active;
+    if (active) {
+      this.wallGlowLight.color.set('#e05b46');
+      this.wallGlowLight.intensity = DESK_THEMES[this.activeTheme].wallGlowIntensity * 1.18;
+    } else {
+      this.wallGlowLight.color.set(DESK_THEMES[this.activeTheme].wallGlowColor);
+      this.wallGlowLight.intensity = DESK_THEMES[this.activeTheme].wallGlowIntensity;
+    }
   }
 
   setMode(mode: CameraMode, skipIntro = false): void {
@@ -322,6 +353,7 @@ export class WorkstationScene {
     this.inputGear.disposeTextures();
     this.props.disposeTextures();
     this.smallProps.disposeTextures();
+    this.trophies.disposeTextures();
     this.chair.disposeTextures();
     this.envRT.dispose();
     this.webglRenderer.dispose();

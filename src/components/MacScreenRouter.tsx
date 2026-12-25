@@ -1,4 +1,5 @@
 import { Show } from 'solid-js';
+import type { DeskTrophies } from '../lib/careerProfile';
 import type { SharedScorePayload } from '../lib/share/scoreLink';
 import type { CameraMode, GameMode, SetupId } from '../types/setup';
 import { MacIdleScreen } from './MacIdleScreen';
@@ -21,6 +22,8 @@ export interface MacScreenRouterProps {
   onPlaySharedChallenge: (mode: GameMode) => void;
   onExitSharedScore: () => void;
   onAlertStateChange: (alert: boolean) => void;
+  onBossModeChange: (boss: boolean) => void;
+  onTrophiesUpdated: (trophies: DeskTrophies) => void;
 }
 
 export function MacScreenRouter(props: MacScreenRouterProps) {
@@ -51,6 +54,8 @@ export function MacScreenRouter(props: MacScreenRouterProps) {
               reviewerName={props.resolvedReviewerName}
               onBackToDesk={() => props.onBackToDesk()}
               onAlertStateChange={(alert) => props.onAlertStateChange(alert)}
+              onBossModeChange={(boss) => props.onBossModeChange(boss)}
+              onTrophiesUpdated={(trophies) => props.onTrophiesUpdated(trophies)}
             />
           </Show>
         }

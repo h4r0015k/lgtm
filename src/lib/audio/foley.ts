@@ -185,20 +185,246 @@ export function playIncidentBuzz(): void {
   const { ctx, master } = bus;
   const now = ctx.currentTime;
 
-  playFilteredBurst(ctx, master, now, 'pink', 'lowpass', 380, 0.9, 0.04, 0.28);
-  [0, 0.11].forEach((offset) => {
+  // Low desk thud + descending sawtooth rollback buzz
+  playFilteredBurst(ctx, master, now, 'pink', 'lowpass', 420, 0.9, 0.055, 0.32);
+
+  const buzz = ctx.createOscillator();
+  const buzzFilter = ctx.createBiquadFilter();
+  const buzzGain = ctx.createGain();
+  buzz.type = 'sawtooth';
+  buzz.frequency.setValueAtTime(280, now);
+  buzz.frequency.exponentialRampToValueAtTime(95, now + 0.34);
+  buzzFilter.type = 'lowpass';
+  buzzFilter.frequency.setValueAtTime(720, now);
+  buzzGain.gain.setValueAtTime(0.0001, now);
+  buzzGain.gain.linearRampToValueAtTime(0.22, now + 0.014);
+  buzzGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.36);
+  buzz.connect(buzzFilter);
+  buzzFilter.connect(buzzGain);
+  buzzGain.connect(master);
+  buzz.start(now);
+  buzz.stop(now + 0.38);
+
+  // Crisp PagerDuty-style double-beep in midrange (920Hz -> 650Hz)
+  [
+    { offset: 0.02, freq: 920 },
+    { offset: 0.16, freq: 650 },
+  ].forEach(({ offset, freq }) => {
+    const t = now + offset;
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, t);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2400, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.24, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.115);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(master);
+    osc.start(t);
+    osc.stop(t + 0.125);
+  });
+}
+
+export function playProdOffline(): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  const { ctx, master } = bus;
+  const now = ctx.currentTime;
+
+  playFilteredBurst(ctx, master, now, 'pink', 'lowpass', 380, 0.9, 0.08, 0.34);
+
+  // Power-down bass drop
+  const drop = ctx.createOscillator();
+  const dropLp = ctx.createBiquadFilter();
+  const dropGain = ctx.createGain();
+  drop.type = 'sawtooth';
+  drop.frequency.setValueAtTime(300, now);
+  drop.frequency.exponentialRampToValueAtTime(78, now + 0.55);
+  dropLp.type = 'lowpass';
+  dropLp.frequency.setValueAtTime(950, now);
+  dropGain.gain.setValueAtTime(0.0001, now);
+  dropGain.gain.linearRampToValueAtTime(0.24, now + 0.015);
+  dropGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.56);
+  drop.connect(dropLp);
+  dropLp.connect(dropGain);
+  dropGain.connect(master);
+  drop.start(now);
+  drop.stop(now + 0.58);
+
+  // 3-step descending outage siren (880Hz -> 659Hz -> 440Hz)
+  [
+    { offset: 0, freq: 880 },
+    { offset: 0.15, freq: 659.25 },
+    { offset: 0.3, freq: 440 },
+  ].forEach(({ offset, freq }) => {
+    const t = now + offset;
+    const osc = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const g = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, t);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(2200, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.24, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.14);
+    osc.connect(lp);
+    lp.connect(g);
+    g.connect(master);
+    osc.start(t);
+    osc.stop(t + 0.15);
+  });
+}
+
+export function playStampSlam(good: boolean): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  const { ctx, master } = bus;
+  const now = ctx.currentTime;
+
+  // Heavy physical rubber-stamp slam onto paper + desk mat
+  playFilteredBurst(ctx, master, now, 'white', 'bandpass', 1750, 1.4, 0.014, 0.24);
+  playFilteredBurst(ctx, master, now, 'pink', 'lowpass', 320, 0.85, 0.06, 0.36);
+
+  const thud = ctx.createOscillator();
+  const thudGain = ctx.createGain();
+  thud.type = 'sine';
+  thud.frequency.setValueAtTime(good ? 118 : 96, now);
+  thud.frequency.exponentialRampToValueAtTime(good ? 46 : 38, now + 0.085);
+  thudGain.gain.setValueAtTime(0.32, now);
+  thudGain.gain.exponentialRampToValueAtTime(0.0001, now + 0.095);
+  thud.connect(thudGain);
+  thudGain.connect(master);
+  thud.start(now);
+  thud.stop(now + 0.105);
+
+  if (good) {
+    playReviewPass();
+  } else {
+    playIncidentBuzz();
+  }
+}
+
+export function playSlackPing(): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  const { ctx, master } = bus;
+  const now = ctx.currentTime;
+
+  [
+    { offset: 0, freq: 620, dur: 0.09 },
+    { offset: 0.085, freq: 880, dur: 0.14 },
+  ].forEach(({ offset, freq, dur }) => {
     const t = now + offset;
     const osc = ctx.createOscillator();
     const g = ctx.createGain();
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(195, t);
-    osc.frequency.exponentialRampToValueAtTime(132, t + 0.08);
+    osc.frequency.setValueAtTime(freq, t);
     g.gain.setValueAtTime(0.0001, t);
-    g.gain.linearRampToValueAtTime(0.14, t + 0.008);
-    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.085);
+    g.gain.linearRampToValueAtTime(0.15, t + 0.008);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
     osc.connect(g);
     g.connect(master);
     osc.start(t);
-    osc.stop(t + 0.09);
+    osc.stop(t + dur + 0.01);
+  });
+}
+
+export function playScanPing(): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  const { ctx, master } = bus;
+  const now = ctx.currentTime;
+
+  [660, 1180].forEach((freq, idx) => {
+    const t = now + idx * 0.065;
+    const osc = ctx.createOscillator();
+    const g = ctx.createGain();
+    osc.type = 'triangle';
+    osc.frequency.setValueAtTime(freq, t);
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(0.17, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.18);
+    osc.connect(g);
+    g.connect(master);
+    osc.start(t);
+    osc.stop(t + 0.2);
+  });
+}
+
+export function playComboUp(streak: number): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  const notes = streak >= 4 ? [784, 1046.5, 1318.5] : streak >= 3 ? [698.46, 987.77] : [659.25, 880];
+  notes.forEach((freq, idx) => {
+    playRhodesNote(bus, {
+      freq,
+      delaySec: 0.06 + idx * 0.045,
+      durationSec: 0.55,
+      gain: 0.055,
+      pan: idx % 2 === 0 ? -0.18 : 0.18,
+      brightness: 1700,
+    });
+  });
+}
+
+export function playBossAlert(): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  const { ctx, master } = bus;
+  const now = ctx.currentTime;
+
+  [
+    { offset: 0, low: 165, mid: 440 },
+    { offset: 0.17, low: 132, mid: 330 },
+  ].forEach(({ offset, low, mid }) => {
+    const t = now + offset;
+    const oscLow = ctx.createOscillator();
+    const gLow = ctx.createGain();
+    oscLow.type = 'triangle';
+    oscLow.frequency.setValueAtTime(low, t);
+    oscLow.frequency.exponentialRampToValueAtTime(low * 0.72, t + 0.14);
+    gLow.gain.setValueAtTime(0.0001, t);
+    gLow.gain.linearRampToValueAtTime(0.18, t + 0.012);
+    gLow.gain.exponentialRampToValueAtTime(0.0001, t + 0.16);
+    oscLow.connect(gLow);
+    gLow.connect(master);
+    oscLow.start(t);
+    oscLow.stop(t + 0.17);
+
+    const oscMid = ctx.createOscillator();
+    const lp = ctx.createBiquadFilter();
+    const gMid = ctx.createGain();
+    oscMid.type = 'sawtooth';
+    oscMid.frequency.setValueAtTime(mid, t);
+    lp.type = 'lowpass';
+    lp.frequency.setValueAtTime(1600, t);
+    gMid.gain.setValueAtTime(0.0001, t);
+    gMid.gain.linearRampToValueAtTime(0.16, t + 0.012);
+    gMid.gain.exponentialRampToValueAtTime(0.0001, t + 0.15);
+    oscMid.connect(lp);
+    lp.connect(gMid);
+    gMid.connect(master);
+    oscMid.start(t);
+    oscMid.stop(t + 0.16);
+  });
+}
+
+export function playLevelUp(): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  [523.25, 659.25, 783.99, 1046.5].forEach((freq, idx) => {
+    playRhodesNote(bus, {
+      freq,
+      delaySec: 0.04 + idx * 0.07,
+      durationSec: 1.25,
+      gain: 0.07,
+      pan: -0.25 + idx * 0.16,
+      brightness: 1650,
+    });
   });
 }

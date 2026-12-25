@@ -138,7 +138,11 @@ export function onAudioUnlocked(cb: () => void): () => void {
 
 export function getAudioBus(): AudioBus | null {
   if (muted || !unlocked) return null;
-  return ensureNodes();
+  const bus = ensureNodes();
+  if (bus && bus.ctx.state === 'suspended') {
+    void bus.ctx.resume();
+  }
+  return bus;
 }
 
 export function getRawAudioBus(): AudioBus | null {

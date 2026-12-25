@@ -1,11 +1,19 @@
 import { For, Show } from 'solid-js';
 import type { PrFileDiff } from '../../data/prs/types';
-import type { FlaggedLine } from '../../lib/reviewEngine';
+import type { FlaggedLine, ScanResult } from '../../lib/reviewEngine';
 import { tokenizeTsLine, type TokenKind } from '../../lib/syntaxHighlight';
 
-export type StampBadge = 'LGTM' | 'CHANGES REQ' | 'INCIDENT' | 'FALSE BLOCK';
+export type StampBadge = 'LGTM' | 'BLOCKED' | 'PROD DOWN' | 'FALSE BLOCK';
+
+export interface ScorePop {
+  id: number;
+  text: string;
+  sub?: string;
+  good: boolean;
+}
 
 export interface DiffViewerProps {
+  prId: string;
   files: PrFileDiff[];
   activeFileIdx: number;
   focusedLineIdx: number | null;
@@ -13,6 +21,9 @@ export interface DiffViewerProps {
   locked: boolean;
   revealBugs: boolean;
   stamp: StampBadge | null;
+  scanResult: ScanResult | null;
+  scorePop: ScorePop | null;
+  isBoss: boolean;
   accent: string;
   onSelectFile: (idx: number) => void;
   onToggleFlag: (line: FlaggedLine) => void;
@@ -33,138 +44,201 @@ export function DiffViewer(props: DiffViewerProps) {
   const fileHasMarker = (fileIdx: number) => {
     if (props.flagged?.fileIdx === fileIdx) return 'flagged';
     if (props.revealBugs && props.files[fileIdx]?.lines.some((l) => l.isBugLine)) return 'bug';
+    if (props.scanResult?.found && props.scanResult.fileIdx === fileIdx) return 'scan';
     return null;
   };
 
+  const isScanSuspectLine = (lineIdx: number) => {
+    const scan = props.scanResult;
+    if (!scan || !scan.found || scan.fileIdx !== props.activeFileIdx) return false;
+    return lineIdx >= scan.startIdx && lineIdx <= scan.endIdx;
+  };
+
   return (
-    <div class="relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border border-white/12 bg-[#101114] font-mono">
-      {/* File tabs */}
-      <div class="flex items-center gap-1.5 overflow-x-auto border-b border-white/10 bg-[#16171b] px-4 py-2">
-        <For each={props.files}>
-          {(file, idx) => {
-            const active = () => props.activeFileIdx === idx();
-            const marker = () => fileHasMarker(idx());
-            return (
-              <button
-                type="button"
-                onClick={() => props.onSelectFile(idx())}
-                class={`flex cursor-pointer items-center gap-2 rounded px-3.5 py-1.5 text-[15px] transition ${
-                  active()
-                    ? 'bg-white/12 font-medium text-[#faf5ec]'
-                    : 'text-[#969085] hover:bg-white/[0.05] hover:text-[#dfd9ce]'
+    <Show when={props.prId} keyed>
+      {(_id) => (
+        <div
+          class={`anim-dossier-in relative flex min-h-0 flex-1 flex-col overflow-hidden rounded-lg border bg-[#101114] font-mono ${
+            props.isBoss ? 'border-amber-400/40' : 'border-white/12'
+          }`}
+        >
+          {/* File tabs */}
+          <div class="flex items-center justify-between gap-2 border-b border-white/10 bg-[#16171b] px-4 py-2">
+            <div class="flex items-center gap-1.5 overflow-x-auto">
+              <For each={props.files}>
+                {(file, idx) => {
+                  const active = () => props.activeFileIdx === idx();
+                  const marker = () => fileHasMarker(idx());
+                  return (
+                    <button
+                      type="button"
+                      onClick={() => props.onSelectFile(idx())}
+                      class={`flex cursor-pointer items-center gap-2 rounded px-3.5 py-1.5 text-[15px] transition ${
+                        active()
+                          ? 'bg-white/12 font-medium text-[#faf5ec]'
+                          : 'text-[#969085] hover:bg-white/[0.05] hover:text-[#dfd9ce]'
+                      }`}
+                    >
+                      <span>{file.path}</span>
+                      {marker() === 'flagged' && (
+                        <span
+                          class="h-2 w-2 rounded-full"
+                          style={{ 'background-color': props.accent }}
+                        />
+                      )}
+                      {marker() === 'bug' && <span class="h-2 w-2 rounded-full bg-rose-400" />}
+                      {marker() === 'scan' && (
+                        <span class="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+                      )}
+                    </button>
+                  );
+                }}
+              </For>
+            </div>
+
+            <Show when={props.scanResult?.found ? props.scanResult : null}>
+              {(scan) => (
+                <span class="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-medium text-amber-200">
+                  Focus: L{scan().startLineNum}&ndash;L{scan().endLineNum}
+                </span>
+              )}
+            </Show>
+          </div>
+
+          {/* Diff lines */}
+          <div class="mac-scroll min-h-0 flex-1 overflow-auto py-3 text-[17px] leading-[1.65]">
+            <div class="min-w-full w-max">
+              <For each={activeFile().lines}>
+                {(line, lineIdx) => {
+                  const clickable = () => !props.locked && line.kind !== 'del';
+                  const isFlagged = () =>
+                    props.flagged?.fileIdx === props.activeFileIdx &&
+                    props.flagged.lineIdx === lineIdx();
+                  const isFocused = () => !props.locked && props.focusedLineIdx === lineIdx();
+                  const isRevealedBug = () => props.revealBugs && Boolean(line.isBugLine);
+                  const isSuspect = () => !isRevealedBug() && isScanSuspectLine(lineIdx());
+                  const tokens = () => tokenizeTsLine(line.code);
+
+                  return (
+                    <button
+                      type="button"
+                      disabled={!clickable()}
+                      onClick={() => {
+                        if (clickable()) {
+                          props.onToggleFlag({
+                            fileIdx: props.activeFileIdx,
+                            lineIdx: lineIdx(),
+                            lineNum: line.num,
+                          });
+                        }
+                      }}
+                      style={
+                        isFlagged()
+                          ? { 'box-shadow': `inset 3px 0 0 ${props.accent}` }
+                          : isSuspect()
+                            ? { 'box-shadow': 'inset 3px 0 0 #f59e0b' }
+                            : undefined
+                      }
+                      class={`flex w-full items-center gap-3 px-4 py-1 text-left transition ${
+                        isFlagged()
+                          ? 'bg-white/[0.11] text-[#fffdf9]'
+                          : isRevealedBug()
+                            ? 'bg-rose-500/22 text-rose-100'
+                            : isSuspect()
+                              ? 'bg-amber-400/[0.11] text-[#fff6df]'
+                              : isFocused()
+                                ? 'bg-white/[0.09] text-[#f4efe6]'
+                                : line.kind === 'add'
+                                  ? 'bg-emerald-500/[0.06] text-[#dde4dc]'
+                                  : line.kind === 'del'
+                                    ? 'bg-rose-500/[0.05] text-rose-300/65'
+                                    : 'text-[#c9c3b8]'
+                      } ${clickable() ? 'cursor-pointer hover:bg-white/[0.08]' : 'cursor-default'}`}
+                    >
+                      <span class="w-9 shrink-0 text-right text-[14px] text-[#757067] select-none">
+                        {line.num}
+                      </span>
+                      <span
+                        class={`w-4 shrink-0 text-center font-semibold ${
+                          line.kind === 'add'
+                            ? 'text-emerald-400'
+                            : line.kind === 'del'
+                              ? 'text-rose-400/80'
+                              : 'text-transparent'
+                        }`}
+                      >
+                        {line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' '}
+                      </span>
+                      <span class="flex-1 whitespace-pre pr-4">
+                        {line.kind === 'del' ? (
+                          line.code
+                        ) : (
+                          <For each={tokens()}>
+                            {(tok) => <span class={TOKEN_CLASSES[tok.kind]}>{tok.text}</span>}
+                          </For>
+                        )}
+                      </span>
+                      {isFlagged() && (
+                        <span
+                          class="shrink-0 rounded px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-white"
+                          style={{ 'background-color': props.accent }}
+                        >
+                          Flagged
+                        </span>
+                      )}
+                      {!isFlagged() && isRevealedBug() && (
+                        <span class="shrink-0 rounded bg-rose-500/85 px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-white">
+                          Bug
+                        </span>
+                      )}
+                    </button>
+                  );
+                }}
+              </For>
+            </div>
+          </div>
+
+          {/* Floating Score Pop */}
+          <Show when={props.scorePop} keyed>
+            {(pop) => (
+              <div
+                class={`anim-score-pop pointer-events-none absolute right-8 bottom-20 z-20 flex flex-col items-end font-mono ${
+                  pop.good ? 'text-emerald-300' : 'text-rose-300'
                 }`}
               >
-                <span>{file.path}</span>
-                {marker() === 'flagged' && (
-                  <span class="h-2 w-2 rounded-full" style={{ 'background-color': props.accent }} />
-                )}
-                {marker() === 'bug' && <span class="h-2 w-2 rounded-full bg-rose-400" />}
-              </button>
-            );
-          }}
-        </For>
-      </div>
-
-      {/* Diff lines */}
-      <div class="mac-scroll min-h-0 flex-1 overflow-y-auto py-3 text-[17px] leading-[1.65]">
-        <For each={activeFile().lines}>
-          {(line, lineIdx) => {
-            const clickable = () => !props.locked && line.kind !== 'del';
-            const isFlagged = () =>
-              props.flagged?.fileIdx === props.activeFileIdx && props.flagged.lineIdx === lineIdx();
-            const isFocused = () => !props.locked && props.focusedLineIdx === lineIdx();
-            const isRevealedBug = () => props.revealBugs && Boolean(line.isBugLine);
-            const tokens = () => tokenizeTsLine(line.code);
-
-            return (
-              <button
-                type="button"
-                disabled={!clickable()}
-                onClick={() => {
-                  if (clickable()) {
-                    props.onToggleFlag({
-                      fileIdx: props.activeFileIdx,
-                      lineIdx: lineIdx(),
-                      lineNum: line.num,
-                    });
-                  }
-                }}
-                style={
-                  isFlagged() ? { 'box-shadow': `inset 3px 0 0 ${props.accent}` } : undefined
-                }
-                class={`flex w-full items-center gap-3 px-4 py-1 text-left transition ${
-                  isFlagged()
-                    ? 'bg-white/[0.11] text-[#fffdf9]'
-                    : isRevealedBug()
-                      ? 'bg-rose-500/22 text-rose-100'
-                      : isFocused()
-                        ? 'bg-white/[0.09] text-[#f4efe6]'
-                        : line.kind === 'add'
-                          ? 'bg-emerald-500/[0.06] text-[#dde4dc]'
-                          : line.kind === 'del'
-                            ? 'bg-rose-500/[0.05] text-rose-300/65'
-                            : 'text-[#c9c3b8]'
-                } ${clickable() ? 'cursor-pointer hover:bg-white/[0.08]' : 'cursor-default'}`}
-              >
-                <span class="w-9 shrink-0 text-right text-[14px] text-[#757067] select-none">
-                  {line.num}
+                <span class="text-[22px] font-bold tracking-tight drop-shadow-[0_2px_8px_rgba(0,0,0,0.85)]">
+                  {pop.text}
                 </span>
-                <span
-                  class={`w-4 shrink-0 text-center font-semibold ${
-                    line.kind === 'add'
-                      ? 'text-emerald-400'
-                      : line.kind === 'del'
-                        ? 'text-rose-400/80'
-                        : 'text-transparent'
+                <Show when={pop.sub}>
+                  {(sub) => (
+                    <span class="text-[12px] font-semibold tracking-wider text-amber-200 uppercase">
+                      {sub()}
+                    </span>
+                  )}
+                </Show>
+              </div>
+            )}
+          </Show>
+
+          {/* Physical rubber-stamp SLAM overlay after decision */}
+          <Show when={props.stamp} keyed>
+            {(stamp) => {
+              const isBad = stamp === 'PROD DOWN' || stamp === 'FALSE BLOCK';
+              return (
+                <div
+                  class={`anim-stamp-slam pointer-events-none absolute right-6 bottom-6 rounded border-[3px] px-4 py-1.5 font-mono text-[22px] font-semibold tracking-[0.16em] uppercase shadow-xl ${
+                    isBad
+                      ? 'border-rose-400/85 bg-rose-950/75 text-rose-200'
+                      : 'border-emerald-400/80 bg-emerald-950/70 text-emerald-200'
                   }`}
                 >
-                  {line.kind === 'add' ? '+' : line.kind === 'del' ? '-' : ' '}
-                </span>
-                <span class="min-w-0 flex-1 whitespace-pre">
-                  {line.kind === 'del' ? (
-                    line.code
-                  ) : (
-                    <For each={tokens()}>
-                      {(tok) => <span class={TOKEN_CLASSES[tok.kind]}>{tok.text}</span>}
-                    </For>
-                  )}
-                </span>
-                {isFlagged() && (
-                  <span
-                    class="shrink-0 rounded px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-white"
-                    style={{ 'background-color': props.accent }}
-                  >
-                    Flagged
-                  </span>
-                )}
-                {!isFlagged() && isRevealedBug() && (
-                  <span class="shrink-0 rounded bg-rose-500/85 px-2 py-0.5 text-[12px] font-semibold uppercase tracking-wider text-white">
-                    Bug
-                  </span>
-                )}
-              </button>
-            );
-          }}
-        </For>
-      </div>
-
-      {/* Physical rubber-stamp overlay after decision */}
-      <Show when={props.stamp}>
-        {(stamp) => {
-          const isBad = () => stamp() === 'INCIDENT' || stamp() === 'FALSE BLOCK';
-          return (
-            <div
-              class={`pointer-events-none absolute right-6 bottom-6 -rotate-6 rounded border-[3px] px-4 py-1.5 font-mono text-[22px] font-semibold tracking-[0.16em] uppercase ${
-                isBad()
-                  ? 'border-rose-400/80 bg-rose-950/55 text-rose-300'
-                  : 'border-emerald-400/75 bg-emerald-950/50 text-emerald-300'
-              }`}
-            >
-              {stamp()}
-            </div>
-          );
-        }}
-      </Show>
-    </div>
+                  {stamp}
+                </div>
+              );
+            }}
+          </Show>
+        </div>
+      )}
+    </Show>
   );
 }

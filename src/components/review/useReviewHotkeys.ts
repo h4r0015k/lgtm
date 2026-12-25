@@ -6,6 +6,7 @@ export interface ReviewHotkeyHandlers {
   hasResult: () => boolean;
   canCycleFiles: () => boolean;
   canReject: () => boolean;
+  canScan: () => boolean;
   onCancelExit: () => void;
   onConfirmExit: () => void;
   onRequestExit: () => void;
@@ -13,6 +14,8 @@ export interface ReviewHotkeyHandlers {
   onMoveFocus: (delta: -1 | 1) => void;
   onToggleFlag: () => void;
   onCycleFile: () => void;
+  onScanDiff: () => void;
+  onToggleConfident: () => void;
   onApprove: () => void;
   onReject: () => void;
 }
@@ -58,6 +61,12 @@ export function registerReviewHotkeys(handlers: ReviewHotkeyHandlers): void {
       } else if (e.key === 'Tab' && handlers.canCycleFiles()) {
         e.preventDefault();
         handlers.onCycleFile();
+      } else if ((e.key === 's' || e.key === 'S') && handlers.canScan()) {
+        e.preventDefault();
+        handlers.onScanDiff();
+      } else if (e.key === 'c' || e.key === 'C') {
+        e.preventDefault();
+        handlers.onToggleConfident();
       } else if (e.key === 'a' || e.key === 'A') {
         handlers.onApprove();
       } else if ((e.key === 'r' || e.key === 'R') && handlers.canReject()) {

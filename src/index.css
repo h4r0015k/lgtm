@@ -81,3 +81,142 @@
   background: #f5f0e7;
   cursor: pointer;
 }
+
+@keyframes stamp-slam {
+  0% {
+    opacity: 0;
+    transform: scale(2.05) rotate(-14deg);
+  }
+  58% {
+    opacity: 1;
+    transform: scale(0.93) rotate(-5deg);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) rotate(-6deg);
+  }
+}
+
+@keyframes score-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.9);
+  }
+  18% {
+    opacity: 1;
+    transform: translateY(-2px) scale(1.04);
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-30px) scale(1);
+  }
+}
+
+@keyframes shake-hit {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  20% {
+    transform: translate3d(-6px, 2px, 0);
+  }
+  40% {
+    transform: translate3d(6px, -2px, 0);
+  }
+  60% {
+    transform: translate3d(-4px, 1px, 0);
+  }
+  80% {
+    transform: translate3d(3px, -1px, 0);
+  }
+}
+
+@keyframes shake-stamp {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+  40% {
+    transform: translate3d(0, 2px, 0);
+  }
+}
+
+@keyframes dossier-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes slack-in {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes boss-banner {
+  0% {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+  14%,
+  78% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scale(1.02);
+  }
+}
+
+@keyframes ecg-scroll {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -112;
+  }
+}
+
+.anim-stamp-slam {
+  animation: stamp-slam 240ms cubic-bezier(0.22, 1.35, 0.36, 1) both;
+}
+
+.anim-score-pop {
+  animation: score-pop 1150ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.anim-shake-hit {
+  animation: shake-hit 320ms ease-out both;
+}
+
+.anim-shake-stamp {
+  animation: shake-stamp 140ms ease-out both;
+}
+
+.anim-dossier-in {
+  animation: dossier-in 190ms ease-out both;
+}
+
+.anim-slack-in {
+  animation: slack-in 220ms cubic-bezier(0.2, 0.9, 0.3, 1) both;
+}
+
+.anim-boss-banner {
+  animation: boss-banner 1450ms ease-in-out both;
+}
+
+.anim-ecg-line {
+  stroke-dasharray: 56 56;
+  animation: ecg-scroll 1.6s linear infinite;
+}

@@ -1,10 +1,30 @@
 import { Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
 import { buildEndlessDeck, buildReleaseWeekDeck } from '../../data/prs/deck';
 import type { ScheduledPr } from '../../data/prs/types';
-import { playFlagTick, playIncidentBuzz, playKeyThock, playReviewPass } from '../../lib/audio/foley';
 import {
-  computeReviewPoints,
+  playBossAlert,
+  playComboUp,
+  playFlagTick,
+  playKeyThock,
+  playLevelUp,
+  playProdOffline,
+  playScanPing,
+  playSlackPing,
+  playStampSlam,
+} from '../../lib/audio/foley';
+import { getMidReviewSlackPing, type SlackPing } from '../../lib/botPersonas';
+import {
+  type CareerDelta,
+  type DeskTrophies,
+  recordRunToCareer,
+} from '../../lib/careerProfile';
+import {
+  computeReleaseClock,
+  computeScanWindow,
+  computeScoreBreakdown,
   evaluateDecision,
+  formatDuration,
+  getComboMultiplier,
   readBestEndless,
   readBestReleaseScore,
   saveBestEndless,
@@ -12,15 +32,21 @@ import {
   type FlaggedLine,
   type ReviewResult,
   type RunHistoryEntry,
+  type ScanResult,
+  type ScoreBreakdown,
 } from '../../lib/reviewEngine';
 import { DESK_THEMES } from '../../three/deskThemes';
 import type { GameMode, SetupId } from '../../types/setup';
-import { DiffViewer, type StampBadge } from './DiffViewer';
+import { BossDiffBanner } from './BossDiffBanner';
+import { DiffViewer, type ScorePop, type StampBadge } from './DiffViewer';
 import { ExitConfirmModal } from './ExitConfirmModal';
 import { ReviewSidebar } from './ReviewSidebar';
 import { ReviewTopBar } from './ReviewTopBar';
 import { RunSummaryView } from './RunSummaryView';
+import { SlackToast } from './SlackToast';
 import { registerReviewHotkeys } from './useReviewHotkeys';
+
+const MAX_SCAN_CHARGES = 2;
 
 export interface ReviewWorkbenchProps {
   setup: SetupId;
@@ -28,6 +54,8 @@ export interface ReviewWorkbenchProps {
   reviewerName: string;
   onBackToDesk: () => void;
   onAlertStateChange: (alert: boolean) => void;
+  onBossModeChange?: (boss: boolean) => void;
+  onTrophiesUpdated?: (trophies: DeskTrophies) => void;
 }
 
 export function ReviewWorkbench(props: ReviewWorkbenchProps) {
@@ -47,21 +75,130 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
   const [streak, setStreak] = createSignal(0);
   const [score, setScore] = createSignal(0);
   const [lastPoints, setLastPoints] = createSignal(0);
+  const [scoreBreakdown, setScoreBreakdown] = createSignal<ScoreBreakdown | null>(null);
+  const [scorePop, setScorePop] = createSignal<ScorePop | null>(null);
   const [bugsCaught, setBugsCaught] = createSignal(0);
+  const [confidentWins, setConfidentWins] = createSignal(0);
+  const [sniperCount, setSniperCount] = createSignal(0);
+  const [bossSlain, setBossSlain] = createSignal(false);
   const [history, setHistory] = createSignal<RunHistoryEntry[]>([]);
   const [bestScore, setBestScore] = createSignal(
     props.gameMode === 'release' ? readBestReleaseScore() : readBestEndless(),
   );
   const [confirmExit, setConfirmExit] = createSignal(false);
   const [finished, setFinished] = createSignal(false);
+  const [careerDelta, setCareerDelta] = createSignal<CareerDelta | null>(null);
   const [prElapsedSec, setPrElapsedSec] = createSignal(0);
   const [totalElapsedSec, setTotalElapsedSec] = createSignal(0);
 
+  const [scanCharges, setScanCharges] = createSignal(MAX_SCAN_CHARGES);
+  const [scanResult, setScanResult] = createSignal<ScanResult | null>(null);
+  const [rechargedScan, setRechargedScan] = createSignal(false);
+  const [confidentArmed, setConfidentArmed] = createSignal(false);
+  const [flagClicksOnPr, setFlagClicksOnPr] = createSignal(0);
+  const [shakeKind, setShakeKind] = createSignal<'hit' | 'stamp' | null>(null);
+  const [redFlash, setRedFlash] = createSignal(false);
+  const [slackPing, setSlackPing] = createSignal<SlackPing | null>(null);
+  const [showBossBanner, setShowBossBanner] = createSignal(false);
+
+  let shakeTimer: number | undefined;
+  let flashTimer: number | undefined;
+  let slackTimer: number | undefined;
+  let bossTimer: number | undefined;
+  let pingAutoHideTimer: number | undefined;
+  let popSeq = 0;
+
   const currentPr = createMemo(() => deck()[index()] ?? deck()[0]);
+  const isBoss = () => props.gameMode === 'release' && index() === deck().length - 1;
   const accent = () => DESK_THEMES[props.setup].screenAccent;
 
+  const clockLabel = () =>
+    props.gameMode === 'release'
+      ? computeReleaseClock(index(), prElapsedSec())
+      : formatDuration(prElapsedSec());
+
+  const clearTimers = () => {
+    window.clearTimeout(shakeTimer);
+    window.clearTimeout(flashTimer);
+    window.clearTimeout(slackTimer);
+    window.clearTimeout(bossTimer);
+    window.clearTimeout(pingAutoHideTimer);
+  };
+
+  function pushSlackPing(ping: SlackPing | null): void {
+    window.clearTimeout(pingAutoHideTimer);
+    setSlackPing(ping);
+    if (ping) {
+      playSlackPing();
+      pingAutoHideTimer = window.setTimeout(() => setSlackPing(null), 5200);
+    }
+  }
+
+  function enterPrEvents(pr: ScheduledPr, idx: number): void {
+    window.clearTimeout(slackTimer);
+    window.clearTimeout(bossTimer);
+    const boss = props.gameMode === 'release' && idx === deck().length - 1;
+    props.onBossModeChange?.(boss);
+
+    if (boss) {
+      setShowBossBanner(true);
+      playBossAlert();
+      bossTimer = window.setTimeout(() => setShowBossBanner(false), 1480);
+    } else {
+      setShowBossBanner(false);
+    }
+
+    const bait = getMidReviewSlackPing(pr, idx, boss);
+    if (bait) {
+      slackTimer = window.setTimeout(() => {
+        if (!finished() && !result()) pushSlackPing(bait);
+      }, boss ? 2100 : 3800);
+    }
+  }
+
+  function triggerImpact(kind: 'hit' | 'stamp'): void {
+    window.clearTimeout(shakeTimer);
+    window.clearTimeout(flashTimer);
+    setShakeKind(null);
+    window.requestAnimationFrame(() => setShakeKind(kind));
+    shakeTimer = window.setTimeout(() => setShakeKind(null), kind === 'hit' ? 350 : 170);
+    if (kind === 'hit') {
+      setRedFlash(true);
+      flashTimer = window.setTimeout(() => setRedFlash(false), 420);
+    }
+  }
+
+  function finishRun(): void {
+    props.onBossModeChange?.(false);
+    window.clearTimeout(slackTimer);
+    window.clearTimeout(bossTimer);
+    setShowBossBanner(false);
+    setSlackPing(null);
+
+    const delta = recordRunToCareer({
+      gameMode: props.gameMode,
+      reviewed: reviewed(),
+      correct: correct(),
+      bugsCaught: bugsCaught(),
+      strikesLeft: strikesLeft(),
+      score: score(),
+      totalElapsedSec: Math.round(totalElapsedSec()),
+      confidentWins: confidentWins(),
+      sniperCount: sniperCount(),
+      bossSlain: bossSlain(),
+    });
+    setCareerDelta(delta);
+    props.onTrophiesUpdated?.(delta.profile.trophies);
+    if (delta.leveledUp || delta.newTrophies.length > 0) {
+      playLevelUp();
+    }
+    setFinished(true);
+  }
+
   function resetRun(): void {
-    setDeck(initialDeck());
+    clearTimers();
+    const fresh = initialDeck();
+    setDeck(fresh);
     setIndex(0);
     setActiveFileIdx(0);
     setFocusedLineIdx(null);
@@ -74,66 +211,181 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     setStreak(0);
     setScore(0);
     setLastPoints(0);
+    setScoreBreakdown(null);
+    setScorePop(null);
     setBugsCaught(0);
+    setConfidentWins(0);
+    setSniperCount(0);
+    setBossSlain(false);
     setHistory([]);
     setConfirmExit(false);
     setFinished(false);
+    setCareerDelta(null);
     setPrElapsedSec(0);
     setTotalElapsedSec(0);
+    setScanCharges(MAX_SCAN_CHARGES);
+    setScanResult(null);
+    setRechargedScan(false);
+    setConfidentArmed(false);
+    setFlagClicksOnPr(0);
+    setShakeKind(null);
+    setRedFlash(false);
+    setSlackPing(null);
     props.onAlertStateChange(false);
+    enterPrEvents(fresh[0], 0);
   }
 
-  function recordOutcome(pr: ScheduledPr, res: ReviewResult, badge: StampBadge): void {
+  function activateScan(): void {
+    if (finished() || result() || scanResult() || scanCharges() <= 0) return;
+    const scan = computeScanWindow(currentPr(), activeFileIdx());
+    setScanCharges((c) => Math.max(0, c - 1));
+    setScanResult(scan);
+    if (scan.found) {
+      setActiveFileIdx(scan.fileIdx);
+      setFocusedLineIdx(scan.startIdx);
+    }
+    playScanPing();
+  }
+
+  function toggleConfident(): void {
+    if (finished() || result()) return;
+    playKeyThock('click');
+    setConfidentArmed((v) => !v);
+  }
+
+  function recordOutcome(
+    pr: ScheduledPr,
+    res: ReviewResult,
+    badge: StampBadge,
+    confident: boolean,
+    boss: boolean,
+  ): void {
     const elapsedSec = Math.max(1, Math.round(prElapsedSec()));
+    const firstClickSniper =
+      res.kind === 'bug_caught' && flagClicksOnPr() === 1 && !scanResult();
+
     setResult(res);
     setStamp(badge);
     setReviewed((n) => n + 1);
+    setRechargedScan(false);
 
     if (res.correct) {
       const nextStreak = streak() + 1;
-      const pts = computeReviewPoints(true, prElapsedSec(), nextStreak);
+      const bd = computeScoreBreakdown(true, prElapsedSec(), nextStreak, {
+        confident,
+        isBoss: boss,
+        firstClickSniper,
+      });
       setStreak(nextStreak);
-      setLastPoints(pts);
-      const nextScore = score() + pts;
+      setLastPoints(bd.total);
+      setScoreBreakdown(bd);
+
+      if (firstClickSniper) setSniperCount((n) => n + 1);
+      if (confident) setConfidentWins((n) => n + 1);
+      if (boss) setBossSlain(true);
+
+      let didRecharge = false;
+      if (nextStreak > 0 && nextStreak % 3 === 0 && scanCharges() < MAX_SCAN_CHARGES) {
+        setScanCharges((c) => Math.min(MAX_SCAN_CHARGES, c + 1));
+        didRecharge = true;
+      }
+      setRechargedScan(didRecharge);
+
+      const nextScore = score() + bd.total;
       setScore(nextScore);
       const nextCorrect = correct() + 1;
       setCorrect(nextCorrect);
       if (pr.verdict === 'reject') setBugsCaught((b) => b + 1);
       if (props.gameMode === 'release') setBestScore(saveBestReleaseScore(nextScore));
       else setBestScore(saveBestEndless(nextCorrect));
+
       setHistory((prev) => [
         ...prev,
-        { prNumber: pr.prNumber, title: pr.title, correct: true, outcome: res.kind, elapsedSec, points: pts },
+        {
+          prNumber: pr.prNumber,
+          title: pr.title,
+          correct: true,
+          outcome: res.kind,
+          elapsedSec,
+          points: bd.total,
+          confident,
+          isBoss: boss,
+        },
       ]);
-      playReviewPass();
+
+      popSeq += 1;
+      setScorePop({
+        id: popSeq,
+        text: `+${bd.total}`,
+        sub: firstClickSniper
+          ? 'Sniper!'
+          : confident
+            ? '2x Stakes Won'
+            : nextStreak >= 2
+              ? `${nextStreak} Streak`
+              : undefined,
+        good: true,
+      });
+
+      triggerImpact('stamp');
+      playStampSlam(true);
+      if (nextStreak >= 2) playComboUp(nextStreak);
     } else {
       setStreak(0);
       setLastPoints(0);
-      const nextStrikes = Math.max(0, strikesLeft() - 1);
+      setScoreBreakdown(null);
+      const nextStrikes = Math.max(0, strikesLeft() - res.strikesDelta);
       setStrikesLeft(nextStrikes);
       setHistory((prev) => [
         ...prev,
-        { prNumber: pr.prNumber, title: pr.title, correct: false, outcome: res.kind, elapsedSec, points: 0 },
+        {
+          prNumber: pr.prNumber,
+          title: pr.title,
+          correct: false,
+          outcome: res.kind,
+          elapsedSec,
+          points: 0,
+          confident,
+          isBoss: boss,
+        },
       ]);
-      playIncidentBuzz();
+
+      popSeq += 1;
+      setScorePop({
+        id: popSeq,
+        text: `-${res.strikesDelta} ${res.strikesDelta > 1 ? 'Lives' : 'Life'}`,
+        sub: confident ? '2x Stakes Lost' : undefined,
+        good: false,
+      });
+
+      triggerImpact('hit');
+      if (nextStrikes <= 0) {
+        playProdOffline();
+      } else {
+        playStampSlam(false);
+      }
       props.onAlertStateChange(nextStrikes <= 1);
     }
+
+    setSlackPing(null);
   }
 
   function submitDecision(action: 'approve' | 'reject'): void {
     if (finished() || result()) return;
     if (action === 'reject' && !flagged()) return;
     const pr = currentPr();
-    const res = evaluateDecision(pr, action, flagged());
+    const confident = confidentArmed();
+    const boss = isBoss();
+    const res = evaluateDecision(pr, action, flagged(), confident);
     const badge: StampBadge =
       res.kind === 'false_block'
         ? 'FALSE BLOCK'
         : res.strikeLost
-          ? 'INCIDENT'
+          ? 'PROD DOWN'
           : action === 'approve'
             ? 'LGTM'
-            : 'CHANGES REQ';
-    recordOutcome(pr, res, badge);
+            : 'BLOCKED';
+    recordOutcome(pr, res, badge, confident, boss);
   }
 
   function requestExit(): void {
@@ -148,28 +400,57 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
   function advancePr(): void {
     if (!result()) return;
     if (strikesLeft() <= 0) {
-      setFinished(true);
+      finishRun();
       return;
     }
     const nextIdx = index() + 1;
     if (nextIdx >= deck().length) {
       if (props.gameMode === 'endless') {
         const last = deck()[deck().length - 1];
-        setDeck(buildEndlessDeck(last?.id, (last?.prNumber ?? 40) + 1));
+        const fresh = buildEndlessDeck(last?.id, (last?.prNumber ?? 40) + 1);
+        setDeck(fresh);
         setIndex(0);
-      } else {
-        setFinished(true);
+        setActiveFileIdx(0);
+        setFocusedLineIdx(null);
+        setFlagged(null);
+        setResult(null);
+        setStamp(null);
+        setScanResult(null);
+        setConfidentArmed(false);
+        setFlagClicksOnPr(0);
+        setScorePop(null);
+        setPrElapsedSec(0);
+        enterPrEvents(fresh[0], 0);
         return;
       }
-    } else {
-      setIndex(nextIdx);
+      finishRun();
+      return;
     }
+
+    setIndex(nextIdx);
     setActiveFileIdx(0);
     setFocusedLineIdx(null);
     setFlagged(null);
     setResult(null);
     setStamp(null);
+    setScanResult(null);
+    setConfidentArmed(false);
+    setFlagClicksOnPr(0);
+    setScorePop(null);
     setPrElapsedSec(0);
+    enterPrEvents(deck()[nextIdx], nextIdx);
+  }
+
+  function toggleLineSelection(line: FlaggedLine): void {
+    playFlagTick();
+    setFocusedLineIdx(line.lineIdx);
+    const cur = flagged();
+    if (cur && cur.fileIdx === line.fileIdx && cur.lineIdx === line.lineIdx) {
+      setFlagged(null);
+    } else {
+      setFlagClicksOnPr((n) => n + 1);
+      setFlagged(line);
+    }
   }
 
   function moveLineFocus(delta: -1 | 1): void {
@@ -181,7 +462,9 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
 
     const cur = focusedLineIdx();
     if (cur === null) {
-      setFocusedLineIdx(delta > 0 ? clickableIndices[0] : clickableIndices[clickableIndices.length - 1]);
+      setFocusedLineIdx(
+        delta > 0 ? clickableIndices[0] : clickableIndices[clickableIndices.length - 1],
+      );
       return;
     }
     const pos = clickableIndices.indexOf(cur);
@@ -193,22 +476,21 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     const lines = currentPr().files[activeFileIdx()]?.lines ?? [];
     const idx = focusedLineIdx();
     if (idx === null || !lines[idx] || lines[idx].kind === 'del') return;
-    playFlagTick();
-    const cur = flagged();
-    if (cur && cur.fileIdx === activeFileIdx() && cur.lineIdx === idx) {
-      setFlagged(null);
-    } else {
-      setFlagged({ fileIdx: activeFileIdx(), lineIdx: idx, lineNum: lines[idx].num });
-    }
+    toggleLineSelection({ fileIdx: activeFileIdx(), lineIdx: idx, lineNum: lines[idx].num });
   }
 
   onMount(() => {
+    enterPrEvents(currentPr(), 0);
     const timer = window.setInterval(() => {
       if (finished() || result() || confirmExit()) return;
       setPrElapsedSec((t) => t + 0.25);
       setTotalElapsedSec((t) => t + 0.25);
     }, 250);
-    onCleanup(() => window.clearInterval(timer));
+    onCleanup(() => {
+      window.clearInterval(timer);
+      clearTimers();
+      props.onBossModeChange?.(false);
+    });
   });
 
   registerReviewHotkeys({
@@ -217,6 +499,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     hasResult: () => Boolean(result()),
     canCycleFiles: () => currentPr().files.length > 1,
     canReject: () => Boolean(flagged()),
+    canScan: () => !scanResult() && scanCharges() > 0,
     onCancelExit: () => {
       playKeyThock('click');
       setConfirmExit(false);
@@ -230,20 +513,37 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       setActiveFileIdx((i) => (i + 1) % currentPr().files.length);
       setFocusedLineIdx(null);
     },
+    onScanDiff: activateScan,
+    onToggleConfident: toggleConfident,
     onApprove: () => submitDecision('approve'),
     onReject: () => submitDecision('reject'),
   });
 
   return (
-    <div class="relative flex h-full w-full flex-col bg-[#131417] text-[#efeae0] select-none">
+    <div
+      class={`relative flex h-full w-full flex-col bg-[#131417] text-[#efeae0] select-none ${
+        shakeKind() === 'hit'
+          ? 'anim-shake-hit'
+          : shakeKind() === 'stamp'
+            ? 'anim-shake-stamp'
+            : ''
+      }`}
+    >
+      {/* Red perimeter flash on prod incident */}
+      <Show when={redFlash()}>
+        <div class="pointer-events-none absolute inset-0 z-40 border-[4px] border-rose-500/80 bg-rose-500/12" />
+      </Show>
+
       <ReviewTopBar
         gameMode={props.gameMode}
         finished={finished()}
         paused={Boolean(result()) || confirmExit()}
-        day={currentPr().day}
         correct={correct()}
         score={score()}
-        prElapsedSec={prElapsedSec()}
+        streak={streak()}
+        comboMultiplier={getComboMultiplier(streak())}
+        clockLabel={clockLabel()}
+        isBoss={isBoss()}
         prNumber={currentPr().prNumber}
         prIndex={index()}
         deckLength={deck().length}
@@ -265,18 +565,27 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
             bestScore={bestScore()}
             totalElapsedSec={Math.round(totalElapsedSec())}
             history={history()}
+            careerDelta={careerDelta()}
             accent={accent()}
             onNewRun={resetRun}
             onBackToDesk={() => props.onBackToDesk()}
           />
         }
       >
-        <div class="grid min-h-0 flex-1 grid-cols-12 gap-6 px-7 py-5">
+        <div class="grid min-h-0 flex-1 grid-cols-12 gap-5 px-7 py-5">
           <div class="col-span-8 flex min-h-0 flex-col gap-3">
-            <div class="truncate font-mono text-[19px] font-semibold text-[#faf5ec]">
-              {currentPr().title}
+            <div class="flex items-center justify-between gap-3">
+              <div class="truncate font-mono text-[19px] font-semibold text-[#faf5ec]">
+                {currentPr().title}
+              </div>
+              <Show when={isBoss()}>
+                <span class="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-amber-200 uppercase">
+                  Final Diff
+                </span>
+              </Show>
             </div>
             <DiffViewer
+              prId={currentPr().id}
               files={currentPr().files}
               activeFileIdx={activeFileIdx()}
               focusedLineIdx={focusedLineIdx()}
@@ -284,21 +593,15 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
               locked={Boolean(result())}
               revealBugs={Boolean(result())}
               stamp={stamp()}
+              scanResult={scanResult()}
+              scorePop={scorePop()}
+              isBoss={isBoss()}
               accent={accent()}
               onSelectFile={(idx) => {
                 setActiveFileIdx(idx);
                 setFocusedLineIdx(null);
               }}
-              onToggleFlag={(line) => {
-                playFlagTick();
-                setFocusedLineIdx(line.lineIdx);
-                const cur = flagged();
-                if (cur && cur.fileIdx === line.fileIdx && cur.lineIdx === line.lineIdx) {
-                  setFlagged(null);
-                } else {
-                  setFlagged(line);
-                }
-              }}
+              onToggleFlag={toggleLineSelection}
             />
           </div>
 
@@ -307,12 +610,27 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
             flagged={flagged()}
             result={result()}
             lastPoints={lastPoints()}
+            scoreBreakdown={scoreBreakdown()}
+            scanCharges={scanCharges()}
+            maxScanCharges={MAX_SCAN_CHARGES}
+            scanUsedOnPr={Boolean(scanResult())}
+            rechargedScan={rechargedScan()}
+            confidentArmed={confidentArmed()}
             accent={accent()}
+            onScanDiff={activateScan}
+            onToggleConfident={toggleConfident}
             onApprove={() => submitDecision('approve')}
             onReject={() => submitDecision('reject')}
             onNext={advancePr}
           />
         </div>
+
+        <SlackToast ping={slackPing()} onDismiss={() => setSlackPing(null)} />
+        <BossDiffBanner
+          visible={showBossBanner()}
+          prNumber={currentPr().prNumber}
+          title={currentPr().title}
+        />
       </Show>
 
       <Show when={confirmExit()}>

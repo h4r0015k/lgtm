@@ -1,4 +1,5 @@
 import { Show, createSignal, onCleanup, onMount } from 'solid-js';
+import { getRankForXp, readCareerProfile } from '../lib/careerProfile';
 import { getReviewerInitials } from '../lib/reviewerProfile';
 import { DESK_THEMES } from '../three/deskThemes';
 import type { GameMode, SetupId } from '../types/setup';
@@ -20,6 +21,7 @@ export function MacLoginScreen(props: MacLoginScreenProps) {
 
   const accent = () => DESK_THEMES[props.setup].screenAccent;
   const hasDraft = () => draft().trim().length > 0;
+  const rank = () => getRankForXp(readCareerProfile().xp);
 
   onMount(() => {
     const focusTimer = window.setTimeout(() => {
@@ -89,6 +91,9 @@ export function MacLoginScreen(props: MacLoginScreenProps) {
 
         <div class="mt-4 font-mono text-[24px] font-semibold text-[#fffdf9]">
           {draft().trim() || 'dev'}
+        </div>
+        <div class="mt-1 font-mono text-[13px] text-[#c7c1b5]/90">
+          {rank().level} &middot; {rank().title}
         </div>
 
         <form onSubmit={handleSubmit} class="relative mt-5 w-[320px]">
