@@ -372,6 +372,23 @@ export function playComboUp(streak: number): void {
   });
 }
 
+export function playRushChime(rushStreak: number): void {
+  const bus = getAudioBus();
+  if (!bus) return;
+  const notes =
+    rushStreak >= 3 ? [880, 1108.73, 1318.51] : rushStreak === 2 ? [783.99, 1046.5] : [659.25];
+  notes.forEach((freq, idx) => {
+    playRhodesNote(bus, {
+      freq,
+      delaySec: 0.05 + idx * 0.04,
+      durationSec: 0.48,
+      gain: 0.052,
+      pan: idx % 2 === 0 ? -0.15 : 0.15,
+      brightness: 1850,
+    });
+  });
+}
+
 export function playBossAlert(): void {
   const bus = getAudioBus();
   if (!bus) return;

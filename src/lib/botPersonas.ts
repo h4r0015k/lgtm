@@ -57,7 +57,7 @@ const PERSONAS: Record<string, PersonaTemplate> = {
     ],
     slipped: [
       'Merged to main! Wait... error rate just spiked.',
-      'Landed! Check #incidents just in case.',
+      'Merged — staging looked quiet, checking prod logs.',
     ],
     clean: ['Shipped! Zero issues on staging.', 'One fewer item in the Friday queue.'],
     falseBlock: [
@@ -114,17 +114,31 @@ export interface SlackPing {
   tone: 'info' | 'warn' | 'good' | 'danger';
 }
 
+export function getFollowUpSlackPing(pr: ScheduledPr): SlackPing | null {
+  if (pr.round !== 2) return null;
+  const hash = pr.followUpCommit ?? 'fix';
+  const note = pr.followUpNote ?? 'addressed review feedback';
+  return {
+    id: Date.now(),
+    channel: '#release',
+    sender: pr.author,
+    text: `Pushed ${hash} to #${pr.prNumber} — "${note}"`,
+    tone: 'info',
+  };
+}
+
 export function getMidReviewSlackPing(
   pr: ScheduledPr,
   prIndex: number,
   isBoss: boolean,
 ): SlackPing | null {
+  if (pr.round === 2) return null;
   if (isBoss) {
     return {
       id: Date.now(),
       channel: '#release',
       sender: 'maya',
-      text: `4:58 PM — deploy freeze in 2 mins! Last diff (#${pr.prNumber}), double-check every line.`,
+      text: `4:58 PM — freeze in 2m. Final diff (#${pr.prNumber}), check every line.`,
       tone: 'warn',
     };
   }

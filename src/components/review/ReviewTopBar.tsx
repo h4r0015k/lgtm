@@ -10,9 +10,11 @@ export interface ReviewTopBarProps {
   correct: number;
   score: number;
   streak: number;
+  rushStreak: number;
   comboMultiplier: number;
   clockLabel: string;
   isBoss: boolean;
+  round?: 1 | 2;
   prNumber: number;
   prIndex: number;
   deckLength: number;
@@ -43,15 +45,36 @@ export function ReviewTopBar(props: ReviewTopBarProps) {
         <span class="rounded border border-white/12 bg-black/35 px-2 py-0.5 text-[12px] text-[#aba59a]">
           TS
         </span>
+        <Show when={props.round === 2 && !props.finished}>
+          <span class="rounded border border-sky-400/45 bg-sky-500/18 px-2 py-0.5 text-[11px] font-semibold tracking-wider text-sky-200 uppercase">
+            Round 2
+          </span>
+        </Show>
         <Show when={props.isBoss && !props.finished}>
           <span class="rounded border border-amber-400/45 bg-amber-500/20 px-2 py-0.5 text-[11px] font-semibold tracking-wider text-amber-200 uppercase">
-            Boss Diff &middot; 1.5x
+            Final &middot; 1.5x
           </span>
         </Show>
       </div>
 
       <div class="flex items-center gap-4 text-[15px]">
         <Show when={!props.finished}>
+          <Show when={props.rushStreak >= 1}>
+            <span
+              class={`rounded border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${
+                props.rushStreak >= 3
+                  ? 'border-orange-400/45 bg-orange-500/18 text-orange-200'
+                  : 'border-amber-400/35 bg-amber-500/12 text-amber-200'
+              }`}
+              title="Consecutive fast calls inside the hot window"
+            >
+              {props.rushStreak >= 3
+                ? `Zone ×${props.rushStreak}`
+                : props.rushStreak === 2
+                  ? 'Fast ×2'
+                  : 'Fast'}
+            </span>
+          </Show>
           <Show when={props.streak >= 2}>
             <span
               class={`rounded border px-2 py-0.5 text-[12px] font-semibold tabular-nums ${comboStyle()}`}

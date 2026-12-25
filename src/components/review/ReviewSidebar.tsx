@@ -24,11 +24,15 @@ export interface ReviewSidebarProps {
 
 function formatBreakdownLine(bd: ScoreBreakdown): string {
   const parts: string[] = [`${bd.base} base`];
-  if (bd.speedBonus > 0) parts.push(`+${bd.speedBonus} speed`);
+  if (bd.rushBonus > 0) {
+    const tag = bd.rushStreak >= 3 ? 'zone' : bd.rushStreak === 2 ? 'quickdraw' : 'fast';
+    parts.push(`+${bd.rushBonus} ${tag}`);
+  }
   if (bd.sniperBonus > 0) parts.push(`+${bd.sniperBonus} sniper`);
+  if (bd.fakeFixBonus > 0) parts.push(`+${bd.fakeFixBonus} fake-fix`);
   if (bd.comboMultiplier > 1) parts.push(`${bd.comboMultiplier}x streak`);
   if (bd.confident) parts.push('2x stakes');
-  if (bd.isBoss) parts.push('1.5x boss');
+  if (bd.isBoss) parts.push('1.5x final');
   return parts.join(' · ');
 }
 
@@ -134,9 +138,12 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                   }`}
                 >
                   <span>2x Stakes</span>
-                  <span class="text-[10px] uppercase tracking-wider opacity-80">
-                    {props.confidentArmed ? 'On' : 'C'}
-                  </span>
+                  <Show
+                    when={props.confidentArmed}
+                    fallback={<kbd class="text-[10px] opacity-55">C</kbd>}
+                  >
+                    <span class="text-[10px] uppercase tracking-wider text-amber-200">On</span>
+                  </Show>
                 </button>
               </div>
 
@@ -158,7 +165,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                   )}
                 </Show>
                 <Show when={props.confidentArmed}>
-                  <span class="text-[11px] font-semibold text-amber-300">+2x / -2 lives</span>
+                  <span class="text-[11px] font-semibold text-amber-300">+2x / -2 strikes</span>
                 </Show>
               </div>
 
@@ -208,7 +215,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                 )}
               </div>
 
-              {/* Clean Score Telemetry Line */}
+              {/* Score breakdown */}
               <Show when={res.correct && props.scoreBreakdown}>
                 {(bd) => (
                   <div class="space-y-1 text-[12px] text-[#9b958a]">
@@ -220,7 +227,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
                 )}
               </Show>
 
-              {/* Left-bordered 1-line bot reaction */}
+              {/* Bot reaction */}
               <div
                 class="border-l-2 pl-3 font-sans text-[14px] leading-snug text-[#ded8cc]"
                 style={{ 'border-color': persona().color }}

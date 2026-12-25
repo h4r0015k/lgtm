@@ -24,6 +24,11 @@ export interface DiffViewerProps {
   scanResult: ScanResult | null;
   scorePop: ScorePop | null;
   isBoss: boolean;
+  hotWindowRatio: number;
+  hotWindowLeftSec: number;
+  rushStreak: number;
+  followUpCommit?: string;
+  followUpNote?: string;
   accent: string;
   onSelectFile: (idx: number) => void;
   onToggleFlag: (line: FlaggedLine) => void;
@@ -62,6 +67,22 @@ export function DiffViewer(props: DiffViewerProps) {
             props.isBoss ? 'border-amber-400/40' : 'border-white/12'
           }`}
         >
+          {/* Hot window fuse bar */}
+          <div class="h-[2px] w-full shrink-0 bg-white/[0.05]">
+            <div
+              class={`h-full transition-[width,background-color] duration-200 ease-linear ${
+                props.rushStreak >= 2
+                  ? props.hotWindowRatio > 0.3
+                    ? 'bg-amber-400/90'
+                    : 'bg-orange-400/85'
+                  : props.hotWindowRatio > 0.35
+                    ? 'bg-[#d6a968]/75'
+                    : 'bg-amber-400/70'
+              }`}
+              style={{ width: `${Math.max(0, Math.min(1, props.hotWindowRatio)) * 100}%` }}
+            />
+          </div>
+
           {/* File tabs */}
           <div class="flex items-center justify-between gap-2 border-b border-white/10 bg-[#16171b] px-4 py-2">
             <div class="flex items-center gap-1.5 overflow-x-auto">
@@ -88,7 +109,7 @@ export function DiffViewer(props: DiffViewerProps) {
                       )}
                       {marker() === 'bug' && <span class="h-2 w-2 rounded-full bg-rose-400" />}
                       {marker() === 'scan' && (
-                        <span class="h-2 w-2 rounded-full bg-amber-300 animate-pulse" />
+                        <span class="h-2 w-2 rounded-full bg-amber-300" />
                       )}
                     </button>
                   );
@@ -96,14 +117,40 @@ export function DiffViewer(props: DiffViewerProps) {
               </For>
             </div>
 
-            <Show when={props.scanResult?.found ? props.scanResult : null}>
-              {(scan) => (
-                <span class="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-medium text-amber-200">
-                  Focus: L{scan().startLineNum}&ndash;L{scan().endLineNum}
+            <div class="flex shrink-0 items-center gap-2">
+              <Show when={!props.locked && props.hotWindowRatio > 0}>
+                <span
+                  class={`font-mono text-[11px] tabular-nums ${
+                    props.hotWindowLeftSec <= 4 ? 'text-amber-300' : 'text-[#969085]'
+                  }`}
+                  title="Fast-review bonus window"
+                >
+                  {props.hotWindowLeftSec}s
                 </span>
-              )}
-            </Show>
+              </Show>
+              <Show when={props.scanResult?.found ? props.scanResult : null}>
+                {(scan) => (
+                  <span class="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2.5 py-0.5 text-[12px] font-medium text-amber-200">
+                    Focus: L{scan().startLineNum}&ndash;L{scan().endLineNum}
+                  </span>
+                )}
+              </Show>
+            </div>
           </div>
+
+          <Show when={props.followUpCommit && props.followUpNote}>
+            <div class="flex items-center justify-between gap-3 border-b border-sky-400/20 bg-sky-500/[0.08] px-4 py-1.5 text-[13px]">
+              <div class="flex min-w-0 items-center gap-2.5">
+                <span class="shrink-0 rounded border border-sky-400/40 bg-sky-500/15 px-1.5 py-0.5 text-[11px] font-semibold text-sky-200">
+                  {props.followUpCommit}
+                </span>
+                <span class="truncate text-[#e6e0d5]">{props.followUpNote}</span>
+              </div>
+              <span class="shrink-0 text-[11px] uppercase tracking-wider text-sky-300/80">
+                Follow-up Commit
+              </span>
+            </div>
+          </Show>
 
           {/* Diff lines */}
           <div class="mac-scroll min-h-0 flex-1 overflow-auto py-3 text-[17px] leading-[1.65]">

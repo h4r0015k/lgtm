@@ -13,7 +13,8 @@ export type AchievementId =
   | 'high_roller'
   | 'sniper'
   | 'speed_runner'
-  | 'boss_slayer';
+  | 'boss_slayer'
+  | 'trust_issues';
 
 export interface CareerProfile {
   xp: number;
@@ -38,11 +39,12 @@ export const CAREER_RANKS: CareerRank[] = [
 ];
 
 export const ACHIEVEMENT_META: Record<AchievementId, { title: string; note: string }> = {
-  zero_rollback: { title: 'Zero-Rollback Friday', note: 'Finish Release Week with all 3 prod lives intact.' },
+  zero_rollback: { title: 'Zero-Rollback Friday', note: 'Finish Release Week with zero prod strikes.' },
   high_roller: { title: 'High Roller', note: 'Win a 2x Confident call during a shift.' },
-  sniper: { title: 'First-Click Sniper', note: 'Catch 3 bugs on the very first flagged line.' },
-  speed_runner: { title: 'Speed Reviewer', note: 'Ship Release Week cleanly in under 75s.' },
-  boss_slayer: { title: 'Boss Diff Survivor', note: 'Nail the 4:58 PM Friday Freeze Boss PR.' },
+  sniper: { title: 'First-Click Sniper', note: 'Catch 3 bugs on the first line you flag.' },
+  speed_runner: { title: 'Speed Reviewer', note: 'Finish Release Week cleanly in under 75s.' },
+  boss_slayer: { title: 'Freeze Closer', note: 'Clear the 4:58 PM Friday deploy-freeze PR.' },
+  trust_issues: { title: 'Trust Issues', note: 'Catch an agent pushing a sneaky fake fix in Round 2.' },
 };
 
 export const TROPHY_LABELS: Record<keyof DeskTrophies, string> = {
@@ -116,6 +118,7 @@ export interface RunCareerInput {
   reviewed: number;
   correct: number;
   bugsCaught: number;
+  fakeFixesCaught: number;
   strikesLeft: number;
   score: number;
   totalElapsedSec: number;
@@ -142,7 +145,10 @@ export function recordRunToCareer(input: RunCareerInput): CareerDelta {
   const prevRank = getRankForXp(prevXp);
 
   const cleanSweepBonus = input.strikesLeft === 3 && input.reviewed >= 6 ? 120 : 0;
-  const xpGained = Math.max(40, Math.round(input.score / 4) + input.bugsCaught * 25 + cleanSweepBonus);
+  const xpGained = Math.max(
+    40,
+    Math.round(input.score / 4) + input.bugsCaught * 25 + input.fakeFixesCaught * 20 + cleanSweepBonus,
+  );
   const nextXp = prevXp + xpGained;
 
   const unlockedTrophies: DeskTrophies = {
@@ -169,6 +175,7 @@ export function recordRunToCareer(input: RunCareerInput): CareerDelta {
   grant(input.sniperCount >= 3, 'sniper');
   grant(input.gameMode === 'release' && input.strikesLeft > 0 && input.reviewed >= 6 && input.totalElapsedSec <= 75, 'speed_runner');
   grant(input.bossSlain, 'boss_slayer');
+  grant(input.fakeFixesCaught > 0, 'trust_issues');
 
   const profile: CareerProfile = {
     xp: nextXp,

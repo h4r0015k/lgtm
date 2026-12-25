@@ -1,4 +1,4 @@
-import type { ScheduledPr } from '../data/prs/types';
+import type { PrTier, ScheduledPr } from '../data/prs/types';
 
 const BEST_ENDLESS_KEY = 'lgtm:bestEndless';
 const BEST_RELEASE_SCORE_KEY = 'lgtm:bestReleaseScore';
@@ -40,8 +40,10 @@ export interface RunHistoryEntry {
 export interface ScoreBreakdown {
   total: number;
   base: number;
-  speedBonus: number;
+  rushBonus: number;
+  rushStreak: number;
   sniperBonus: number;
+  fakeFixBonus: number;
   comboMultiplier: number;
   confident: boolean;
   isBoss: boolean;
@@ -70,11 +72,36 @@ export function getComboMultiplier(streak: number): number {
   return 1.0;
 }
 
+export function getHotWindowSec(tier: PrTier, isBoss = false): number {
+  if (isBoss || tier === 3) return 25;
+  if (tier === 2) return 20;
+  return 15;
+}
+
+export function getSpeedComboBonus(rushStreak: number): number {
+  if (rushStreak >= 3) return 80;
+  if (rushStreak === 2) return 50;
+  if (rushStreak === 1) return 25;
+  return 0;
+}
+
+export function getSpeedComboLabel(rushStreak: number): string | null {
+  if (rushStreak >= 3) return 'In The Zone';
+  if (rushStreak === 2) return 'Quickdraw';
+  if (rushStreak === 1) return 'Fast';
+  return null;
+}
+
 export function computeScoreBreakdown(
   correct: boolean,
-  elapsedSec: number,
   streak: number,
-  opts?: { confident?: boolean; isBoss?: boolean; firstClickSniper?: boolean },
+  opts?: {
+    confident?: boolean;
+    isBoss?: boolean;
+    firstClickSniper?: boolean;
+    caughtFakeFix?: boolean;
+    rushStreak?: number;
+  },
 ): ScoreBreakdown {
   const confident = Boolean(opts?.confident);
   const isBoss = Boolean(opts?.isBoss);
@@ -82,38 +109,35 @@ export function computeScoreBreakdown(
     return {
       total: 0,
       base: 0,
-      speedBonus: 0,
+      rushBonus: 0,
+      rushStreak: 0,
       sniperBonus: 0,
+      fakeFixBonus: 0,
       comboMultiplier: 1.0,
       confident,
       isBoss,
     };
   }
   const base = 100;
-  const speedRatio = Math.max(0, 1 - Math.max(0, elapsedSec - 12) / 78);
-  const speedBonus = Math.round(speedRatio * 40);
+  const rushStreak = Math.max(0, Math.floor(opts?.rushStreak ?? 0));
+  const rushBonus = getSpeedComboBonus(rushStreak);
   const sniperBonus = opts?.firstClickSniper ? 30 : 0;
+  const fakeFixBonus = opts?.caughtFakeFix ? 60 : 0;
   const comboMultiplier = getComboMultiplier(streak);
-  let total = Math.round((base + speedBonus + sniperBonus) * comboMultiplier);
+  let total = Math.round((base + rushBonus + sniperBonus + fakeFixBonus) * comboMultiplier);
   if (confident) total *= 2;
   if (isBoss) total = Math.round(total * 1.5);
   return {
     total,
     base,
-    speedBonus,
+    rushBonus,
+    rushStreak,
     sniperBonus,
+    fakeFixBonus,
     comboMultiplier,
     confident,
     isBoss,
   };
-}
-
-export function computeReviewPoints(
-  correct: boolean,
-  elapsedSec: number,
-  streak: number,
-): number {
-  return computeScoreBreakdown(correct, elapsedSec, streak).total;
 }
 
 export function computeProdUptime(
@@ -125,17 +149,26 @@ export function computeProdUptime(
   return { label: 'OFFLINE', tone: 'down' };
 }
 
-export function computeReleaseClock(prIndex: number, prElapsedSec: number): string {
-  const slots = [
+export function computeReleaseClock(
+  prIndex: number,
+  prElapsedSec: number,
+  deckLength = 6,
+): string {
+  const preBossSlots = [
     { day: 'MON', hour: 11, min: 20 },
     { day: 'TUE', hour: 2, min: 15 },
     { day: 'WED', hour: 3, min: 40 },
     { day: 'THU', hour: 4, min: 10 },
     { day: 'FRI', hour: 4, min: 42 },
-    { day: 'FRI', hour: 4, min: 58 },
   ];
-  const slot = slots[Math.min(slots.length - 1, Math.max(0, prIndex))];
-  const extraMin = prIndex >= slots.length - 1 ? Math.floor(Math.max(0, prElapsedSec) / 45) : 0;
+  const bossIdx = Math.max(1, deckLength - 1);
+  const isBossSlot = prIndex >= bossIdx;
+  const preIdx = Math.min(
+    preBossSlots.length - 1,
+    Math.floor((Math.max(0, prIndex) * preBossSlots.length) / bossIdx),
+  );
+  const slot = isBossSlot ? { day: 'FRI', hour: 4, min: 58 } : preBossSlots[preIdx];
+  const extraMin = isBossSlot ? Math.floor(Math.max(0, prElapsedSec) / 45) : 0;
   let hour = slot.hour;
   let totalMin = slot.min + extraMin;
   if (hour === 11 && totalMin >= 60) {

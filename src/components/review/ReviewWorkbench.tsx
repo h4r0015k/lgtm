@@ -1,5 +1,5 @@
 import { Show, createMemo, createSignal, onCleanup, onMount } from 'solid-js';
-import { buildEndlessDeck, buildReleaseWeekDeck } from '../../data/prs/deck';
+import { buildEndlessDeck, buildFollowUpPr, buildReleaseWeekDeck } from '../../data/prs/deck';
 import type { ScheduledPr } from '../../data/prs/types';
 import {
   playBossAlert,
@@ -8,11 +8,16 @@ import {
   playKeyThock,
   playLevelUp,
   playProdOffline,
+  playRushChime,
   playScanPing,
   playSlackPing,
   playStampSlam,
 } from '../../lib/audio/foley';
-import { getMidReviewSlackPing, type SlackPing } from '../../lib/botPersonas';
+import {
+  getFollowUpSlackPing,
+  getMidReviewSlackPing,
+  type SlackPing,
+} from '../../lib/botPersonas';
 import {
   type CareerDelta,
   type DeskTrophies,
@@ -25,6 +30,8 @@ import {
   evaluateDecision,
   formatDuration,
   getComboMultiplier,
+  getHotWindowSec,
+  getSpeedComboLabel,
   readBestEndless,
   readBestReleaseScore,
   saveBestEndless,
@@ -73,11 +80,14 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
   const [reviewed, setReviewed] = createSignal(0);
   const [correct, setCorrect] = createSignal(0);
   const [streak, setStreak] = createSignal(0);
+  const [rushStreak, setRushStreak] = createSignal(0);
   const [score, setScore] = createSignal(0);
   const [lastPoints, setLastPoints] = createSignal(0);
   const [scoreBreakdown, setScoreBreakdown] = createSignal<ScoreBreakdown | null>(null);
   const [scorePop, setScorePop] = createSignal<ScorePop | null>(null);
   const [bugsCaught, setBugsCaught] = createSignal(0);
+  const [fakeFixesCaught, setFakeFixesCaught] = createSignal(0);
+  const [round2Scheduled, setRound2Scheduled] = createSignal(0);
   const [confidentWins, setConfidentWins] = createSignal(0);
   const [sniperCount, setSniperCount] = createSignal(0);
   const [bossSlain, setBossSlain] = createSignal(false);
@@ -110,11 +120,15 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
 
   const currentPr = createMemo(() => deck()[index()] ?? deck()[0]);
   const isBoss = () => props.gameMode === 'release' && index() === deck().length - 1;
+  const hotWindowSec = () => getHotWindowSec(currentPr().tier, isBoss());
+  const hotWindowRatio = () =>
+    Math.max(0, Math.min(1, (hotWindowSec() - prElapsedSec()) / hotWindowSec()));
+  const hotWindowLeftSec = () => Math.max(0, Math.ceil(hotWindowSec() - prElapsedSec()));
   const accent = () => DESK_THEMES[props.setup].screenAccent;
 
   const clockLabel = () =>
     props.gameMode === 'release'
-      ? computeReleaseClock(index(), prElapsedSec())
+      ? computeReleaseClock(index(), prElapsedSec(), deck().length)
       : formatDuration(prElapsedSec());
 
   const clearTimers = () => {
@@ -146,6 +160,14 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       bossTimer = window.setTimeout(() => setShowBossBanner(false), 1480);
     } else {
       setShowBossBanner(false);
+    }
+
+    const followUpPing = getFollowUpSlackPing(pr);
+    if (followUpPing) {
+      slackTimer = window.setTimeout(() => {
+        if (!finished() && !result()) pushSlackPing(followUpPing);
+      }, 450);
+      return;
     }
 
     const bait = getMidReviewSlackPing(pr, idx, boss);
@@ -180,6 +202,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       reviewed: reviewed(),
       correct: correct(),
       bugsCaught: bugsCaught(),
+      fakeFixesCaught: fakeFixesCaught(),
       strikesLeft: strikesLeft(),
       score: score(),
       totalElapsedSec: Math.round(totalElapsedSec()),
@@ -209,11 +232,14 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     setReviewed(0);
     setCorrect(0);
     setStreak(0);
+    setRushStreak(0);
     setScore(0);
     setLastPoints(0);
     setScoreBreakdown(null);
     setScorePop(null);
     setBugsCaught(0);
+    setFakeFixesCaught(0);
+    setRound2Scheduled(0);
     setConfidentWins(0);
     setSniperCount(0);
     setBossSlain(false);
@@ -263,6 +289,8 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     const elapsedSec = Math.max(1, Math.round(prElapsedSec()));
     const firstClickSniper =
       res.kind === 'bug_caught' && flagClicksOnPr() === 1 && !scanResult();
+    const caughtFakeFix =
+      res.kind === 'bug_caught' && pr.round === 2 && pr.round2Kind === 'fake_fix';
 
     setResult(res);
     setStamp(badge);
@@ -271,18 +299,49 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
 
     if (res.correct) {
       const nextStreak = streak() + 1;
-      const bd = computeScoreBreakdown(true, prElapsedSec(), nextStreak, {
+      const inHotWindow = prElapsedSec() <= hotWindowSec();
+      const nextRush = inHotWindow ? rushStreak() + 1 : 0;
+      setRushStreak(nextRush);
+      const bd = computeScoreBreakdown(true, nextStreak, {
         confident,
         isBoss: boss,
         firstClickSniper,
+        caughtFakeFix,
+        rushStreak: nextRush,
       });
       setStreak(nextStreak);
       setLastPoints(bd.total);
       setScoreBreakdown(bd);
 
       if (firstClickSniper) setSniperCount((n) => n + 1);
+      if (caughtFakeFix) setFakeFixesCaught((n) => n + 1);
       if (confident) setConfidentWins((n) => n + 1);
       if (boss) setBossSlain(true);
+
+      if (res.kind === 'bug_caught' && (pr.round ?? 1) === 1) {
+        const curIdx = index();
+        const curDeck = deck();
+        const canSchedule =
+          props.gameMode === 'release'
+            ? round2Scheduled() < 2 && curIdx < curDeck.length - 1
+            : true;
+        if (canSchedule) {
+          const insertIdx =
+            props.gameMode === 'release'
+              ? Math.min(curIdx + 3, curDeck.length - 1)
+              : Math.min(curIdx + 3, curDeck.length);
+          const targetDay = curDeck[Math.max(0, insertIdx - 1)]?.day ?? pr.day;
+          const followUp = buildFollowUpPr(pr, targetDay);
+          if (followUp) {
+            setDeck((prev) => [
+              ...prev.slice(0, insertIdx),
+              followUp,
+              ...prev.slice(insertIdx),
+            ]);
+            setRound2Scheduled((n) => n + 1);
+          }
+        }
+      }
 
       let didRecharge = false;
       if (nextStreak > 0 && nextStreak % 3 === 0 && scanCharges() < MAX_SCAN_CHARGES) {
@@ -314,24 +373,33 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       ]);
 
       popSeq += 1;
+      const popSub = caughtFakeFix
+        ? 'Fake Fix Caught'
+        : pr.round === 2 && res.kind === 'merged_clean'
+          ? 'Fix Verified'
+          : firstClickSniper
+            ? 'First-Click'
+            : confident
+              ? '2x Stakes Won'
+              : nextRush >= 2
+                ? (getSpeedComboLabel(nextRush) ?? undefined)
+                : nextStreak >= 2
+                  ? `${nextStreak} Streak`
+                  : undefined;
       setScorePop({
         id: popSeq,
         text: `+${bd.total}`,
-        sub: firstClickSniper
-          ? 'Sniper!'
-          : confident
-            ? '2x Stakes Won'
-            : nextStreak >= 2
-              ? `${nextStreak} Streak`
-              : undefined,
+        sub: popSub,
         good: true,
       });
 
       triggerImpact('stamp');
       playStampSlam(true);
-      if (nextStreak >= 2) playComboUp(nextStreak);
+      if (nextRush >= 2) playRushChime(nextRush);
+      else if (nextStreak >= 2) playComboUp(nextStreak);
     } else {
       setStreak(0);
+      setRushStreak(0);
       setLastPoints(0);
       setScoreBreakdown(null);
       const nextStrikes = Math.max(0, strikesLeft() - res.strikesDelta);
@@ -353,7 +421,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       popSeq += 1;
       setScorePop({
         id: popSeq,
-        text: `-${res.strikesDelta} ${res.strikesDelta > 1 ? 'Lives' : 'Life'}`,
+        text: `-${res.strikesDelta} ${res.strikesDelta > 1 ? 'Strikes' : 'Strike'}`,
         sub: confident ? '2x Stakes Lost' : undefined,
         good: false,
       });
@@ -407,7 +475,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     if (nextIdx >= deck().length) {
       if (props.gameMode === 'endless') {
         const last = deck()[deck().length - 1];
-        const fresh = buildEndlessDeck(last?.id, (last?.prNumber ?? 40) + 1);
+        const fresh = buildEndlessDeck(last?.scenarioId, (last?.prNumber ?? 40) + 1);
         setDeck(fresh);
         setIndex(0);
         setActiveFileIdx(0);
@@ -541,9 +609,11 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
         correct={correct()}
         score={score()}
         streak={streak()}
+        rushStreak={rushStreak()}
         comboMultiplier={getComboMultiplier(streak())}
         clockLabel={clockLabel()}
         isBoss={isBoss()}
+        round={currentPr().round}
         prNumber={currentPr().prNumber}
         prIndex={index()}
         deckLength={deck().length}
@@ -574,15 +644,8 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       >
         <div class="grid min-h-0 flex-1 grid-cols-12 gap-5 px-7 py-5">
           <div class="col-span-8 flex min-h-0 flex-col gap-3">
-            <div class="flex items-center justify-between gap-3">
-              <div class="truncate font-mono text-[19px] font-semibold text-[#faf5ec]">
-                {currentPr().title}
-              </div>
-              <Show when={isBoss()}>
-                <span class="shrink-0 rounded border border-amber-400/40 bg-amber-500/15 px-2 py-0.5 font-mono text-[11px] font-semibold tracking-wider text-amber-200 uppercase">
-                  Final Diff
-                </span>
-              </Show>
+            <div class="truncate font-mono text-[19px] font-semibold text-[#faf5ec]">
+              {currentPr().title}
             </div>
             <DiffViewer
               prId={currentPr().id}
@@ -596,6 +659,11 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
               scanResult={scanResult()}
               scorePop={scorePop()}
               isBoss={isBoss()}
+              hotWindowRatio={hotWindowRatio()}
+              hotWindowLeftSec={hotWindowLeftSec()}
+              rushStreak={rushStreak()}
+              followUpCommit={currentPr().followUpCommit}
+              followUpNote={currentPr().followUpNote}
               accent={accent()}
               onSelectFile={(idx) => {
                 setActiveFileIdx(idx);

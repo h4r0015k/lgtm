@@ -26,7 +26,7 @@ export function ProdUptimeMonitor(props: ProdUptimeMonitorProps) {
     const tone = uptime().tone;
     if (tone === 'ok') return 'text-emerald-300';
     if (tone === 'warn') return 'text-amber-300';
-    if (tone === 'critical') return 'text-rose-300 animate-pulse';
+    if (tone === 'critical') return 'text-rose-300';
     return 'text-rose-400';
   };
 
@@ -39,7 +39,7 @@ export function ProdUptimeMonitor(props: ProdUptimeMonitorProps) {
   return (
     <div
       class="flex items-center gap-3 rounded border border-white/10 bg-black/30 px-2.5 py-1"
-      title={`Prod Uptime · ${props.strikesLeft}/3 lives`}
+      title={`Prod Uptime · ${props.strikesLeft}/3 strikes left`}
     >
       <div class="flex items-center gap-2">
         <svg viewBox="0 0 96 22" class="h-[18px] w-[78px] overflow-hidden" aria-hidden="true">

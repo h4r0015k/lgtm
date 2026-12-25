@@ -153,7 +153,7 @@ export function RunSummaryView(props: RunSummaryViewProps) {
                     <div class="flex items-center gap-2">
                       <Show when={cd().leveledUp}>
                         <span class="rounded bg-amber-500/25 px-1.5 py-0.5 text-[10px] font-semibold uppercase tracking-wider text-amber-200">
-                          Rank Up!
+                          Promoted
                         </span>
                       </Show>
                       <span class="text-emerald-300">+{cd().xpGained} XP</span>
@@ -173,7 +173,7 @@ export function RunSummaryView(props: RunSummaryViewProps) {
                       <For each={cd().newTrophies}>
                         {(trophy) => (
                           <span class="rounded border border-amber-400/35 bg-amber-500/15 px-2 py-0.5 text-[11px] text-amber-200">
-                            Desk Unlock: {TROPHY_LABELS[trophy]}
+                            Desk: {TROPHY_LABELS[trophy]}
                           </span>
                         )}
                       </For>
@@ -212,7 +212,7 @@ export function RunSummaryView(props: RunSummaryViewProps) {
           </div>
         </div>
 
-        {/* Right: Flush Architectural PR Audit Log */}
+        {/* PR Audit Log */}
         <div class="col-span-6 flex min-h-0 flex-col border-l border-white/10 bg-[#121317] p-5">
           <div class="flex items-center justify-between border-b border-white/10 pb-2.5 text-[12px] uppercase tracking-wider text-[#9b958a]">
             <span>PR Audit Log</span>
