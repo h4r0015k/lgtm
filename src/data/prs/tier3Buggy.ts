@@ -149,7 +149,7 @@ export const TIER_3_BUGGY: PullRequest[] = [
     verdict: 'reject',
     category: 'state',
     postMortem: 'Unbounded module Map caches every unique URL forever with no TTL or max-size eviction — leaks memory and serves expired S3 URLs.',
-    fallout: '#incidents: Node pods OOM-killed after 14 hours; older avatars returned 403 ExpiredToken.',
+    fallout: '#incidents: Node pods OOM-killed after 14 hours; expired S3 URLs returned 403 AccessDenied (Request has expired).',
     files: [
       {
         path: 'src/media/avatarCache.ts',
@@ -232,7 +232,7 @@ export const TIER_3_BUGGY: PullRequest[] = [
     checks: '26 / 26 passed',
     verdict: 'reject',
     category: 'async',
-    postMortem: 'Caches the pending Promise without evicting on rejection — one transient Redis error permanently poisons flag lookups for that workspace.',
+    postMortem: 'Never evicts inflight in .finally() — a transient Redis error permanently poisons lookups and resolved Promises serve stale flags forever.',
     fallout: '#incidents: A 2-second Redis hiccup permanently broke feature flags until pod restart.',
     files: [
       {

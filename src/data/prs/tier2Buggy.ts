@@ -53,7 +53,7 @@ export const TIER_2_BUGGY: PullRequest[] = [
     verdict: 'reject',
     category: 'security',
     postMortem: 'Missing return after res.status(403).json(...) lets execution fall straight through to streamUsersCsv(res).',
-    fallout: '#incidents: Non-admin callers triggered 403 headers plus the full user PII CSV body.',
+    fallout: '#incidents: Non-admin callers triggered 403 and still ran streamUsersCsv(res), crashing workers with ERR_HTTP_HEADERS_SENT.',
     files: [
       {
         path: 'src/routes/exportUsers.ts',
@@ -120,7 +120,7 @@ export const TIER_2_BUGGY: PullRequest[] = [
     checks: '21 / 21 passed',
     verdict: 'reject',
     category: 'testing',
-    postMortem: 'Subtracts whole pct (20 instead of 0.20) producing negative totals; the AI mocked applyPromo’s own return value in the test.',
+    postMortem: 'Subtracts whole pct (20 instead of 0.20) producing negative totals; the AI asserted on a standalone mock instead of calling applyPromo.',
     fallout: '#incidents: Customers checked out with -$1,900 cart totals on promo code FALL20.',
     files: [
       {
@@ -243,7 +243,12 @@ export const TIER_2_BUGGY: PullRequest[] = [
         path: 'src/middleware/cors.ts',
         lines: [
           { num: 7, kind: 'ctx', code: 'export function applyCors(req: Request, res: Response) {' },
-          { num: 8, kind: 'ctx', code: "  const origin = req.headers.origin ?? '*';" },
+          {
+            num: 8,
+            kind: 'ctx',
+            code: "  const origin = req.headers.origin ?? '*';",
+            isBugLine: true,
+          },
           {
             num: 9,
             kind: 'add',

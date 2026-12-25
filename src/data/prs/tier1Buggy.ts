@@ -12,7 +12,7 @@ export const TIER_1_BUGGY: PullRequest[] = [
     verdict: 'reject',
     category: 'security',
     postMortem: 'Trusts a raw client-controlled cookie before checking the cryptographic JWT signature.',
-    fallout: '#incidents: Any caller sending Cookie: session_ok=1 gets full admin access.',
+    fallout: '#incidents: Any caller sending Cookie: session_ok=1 bypassed JWT auth.',
     files: [
       {
         path: 'src/middleware/session.ts',
