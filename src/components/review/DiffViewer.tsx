@@ -27,6 +27,7 @@ export interface DiffViewerProps {
   hotWindowRatio: number;
   hotWindowLeftSec: number;
   rushStreak: number;
+  compact?: boolean;
   followUpCommit?: string;
   followUpNote?: string;
   accent: string;
@@ -68,23 +69,29 @@ export function DiffViewer(props: DiffViewerProps) {
           }`}
         >
           {/* Hot window fuse bar */}
-          <div class="h-[2px] w-full shrink-0 bg-white/[0.05]">
-            <div
-              class={`h-full transition-[width,background-color] duration-200 ease-linear ${
-                props.rushStreak >= 2
-                  ? props.hotWindowRatio > 0.3
-                    ? 'bg-amber-400/90'
-                    : 'bg-orange-400/85'
-                  : props.hotWindowRatio > 0.35
-                    ? 'bg-[#d6a968]/75'
-                    : 'bg-amber-400/70'
-              }`}
-              style={{ width: `${Math.max(0, Math.min(1, props.hotWindowRatio)) * 100}%` }}
-            />
-          </div>
+          <Show when={!props.locked || props.hotWindowRatio > 0}>
+            <div class="h-[2px] w-full shrink-0 bg-white/[0.05]">
+              <div
+                class={`h-full transition-[width,background-color] duration-200 ease-linear ${
+                  props.rushStreak >= 2
+                    ? props.hotWindowRatio > 0.3
+                      ? 'bg-amber-400/90'
+                      : 'bg-orange-400/85'
+                    : props.hotWindowRatio > 0.35
+                      ? 'bg-[#d6a968]/75'
+                      : 'bg-amber-400/70'
+                }`}
+                style={{ width: `${Math.max(0, Math.min(1, props.hotWindowRatio)) * 100}%` }}
+              />
+            </div>
+          </Show>
 
           {/* File tabs */}
-          <div class="flex items-center justify-between gap-2 border-b border-white/10 bg-[#16171b] px-4 py-2">
+          <div
+            class={`flex items-center justify-between gap-2 border-b border-white/10 bg-[#16171b] ${
+              props.compact ? 'px-2.5 py-1.5' : 'px-4 py-2'
+            }`}
+          >
             <div class="flex items-center gap-1.5 overflow-x-auto">
               <For each={props.files}>
                 {(file, idx) => {
@@ -94,7 +101,9 @@ export function DiffViewer(props: DiffViewerProps) {
                     <button
                       type="button"
                       onClick={() => props.onSelectFile(idx())}
-                      class={`flex cursor-pointer items-center gap-2 rounded px-3.5 py-1.5 text-[15px] transition ${
+                      class={`flex cursor-pointer items-center gap-2 rounded transition ${
+                        props.compact ? 'px-2.5 py-1 text-[13px]' : 'px-3.5 py-1.5 text-[15px]'
+                      } ${
                         active()
                           ? 'bg-white/12 font-medium text-[#faf5ec]'
                           : 'text-[#969085] hover:bg-white/[0.05] hover:text-[#dfd9ce]'
@@ -153,7 +162,11 @@ export function DiffViewer(props: DiffViewerProps) {
           </Show>
 
           {/* Diff lines */}
-          <div class="mac-scroll min-h-0 flex-1 overflow-auto py-3 text-[17px] leading-[1.65]">
+          <div
+            class={`mac-scroll min-h-0 flex-1 overflow-auto ${
+              props.compact ? 'py-2 text-[13.5px] leading-[1.55]' : 'py-3 text-[17px] leading-[1.65]'
+            }`}
+          >
             <div class="min-w-full w-max">
               <For each={activeFile().lines}>
                 {(line, lineIdx) => {
@@ -186,7 +199,9 @@ export function DiffViewer(props: DiffViewerProps) {
                             ? { 'box-shadow': 'inset 3px 0 0 #f59e0b' }
                             : undefined
                       }
-                      class={`flex w-full items-center gap-3 px-4 py-1 text-left transition ${
+                      class={`flex w-full items-center text-left transition ${
+                        props.compact ? 'gap-2 px-2.5 py-1.5' : 'gap-3 px-4 py-1'
+                      } ${
                         isFlagged()
                           ? 'bg-white/[0.11] text-[#fffdf9]'
                           : isRevealedBug()
@@ -202,7 +217,11 @@ export function DiffViewer(props: DiffViewerProps) {
                                     : 'text-[#c9c3b8]'
                       } ${clickable() ? 'cursor-pointer hover:bg-white/[0.08]' : 'cursor-default'}`}
                     >
-                      <span class="w-9 shrink-0 text-right text-[14px] text-[#757067] select-none">
+                      <span
+                        class={`shrink-0 text-right text-[#757067] select-none ${
+                          props.compact ? 'w-7 text-[12px]' : 'w-9 text-[14px]'
+                        }`}
+                      >
                         {line.num}
                       </span>
                       <span
@@ -273,7 +292,11 @@ export function DiffViewer(props: DiffViewerProps) {
               const isBad = stamp === 'PROD DOWN' || stamp === 'FALSE BLOCK';
               return (
                 <div
-                  class={`anim-stamp-slam pointer-events-none absolute right-6 bottom-6 rounded border-[3px] px-4 py-1.5 font-mono text-[22px] font-semibold tracking-[0.16em] uppercase shadow-xl ${
+                  class={`anim-stamp-slam pointer-events-none absolute rounded border-[3px] font-mono font-semibold tracking-[0.16em] uppercase shadow-xl ${
+                    props.compact
+                      ? 'right-3 bottom-3 px-3 py-1 text-[16px]'
+                      : 'right-6 bottom-6 px-4 py-1.5 text-[22px]'
+                  } ${
                     isBad
                       ? 'border-rose-400/85 bg-rose-950/75 text-rose-200'
                       : 'border-emerald-400/80 bg-emerald-950/70 text-emerald-200'

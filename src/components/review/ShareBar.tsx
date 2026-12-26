@@ -16,6 +16,7 @@ import {
 
 export interface ShareBarProps {
   data: ShareSummaryData;
+  compact?: boolean;
 }
 
 export function ShareBar(props: ShareBarProps) {
@@ -61,7 +62,7 @@ export function ShareBar(props: ShareBarProps) {
 
     const copiedPng = await pngCopy;
     if (copiedPng) {
-      setTransientStatus('PNG copied · Ctrl+V');
+      setTransientStatus(props.compact ? 'PNG copied' : 'PNG copied · Ctrl+V');
       return;
     }
     const copiedText = await copyShareText(props.data);
@@ -99,10 +100,12 @@ export function ShareBar(props: ShareBarProps) {
     <div class="mt-4">
       <div class="flex items-center justify-between gap-2">
         <span class="text-[11px] uppercase tracking-[0.14em] text-[#8e887e]">Share Scorecard</span>
-        <span class="text-[11px] text-[#9b958a]">{status() ?? 'Copies PNG card · Ctrl+V'}</span>
+        <span class="text-[11px] text-[#9b958a]">
+          {status() ?? (props.compact ? 'Share or save card' : 'Copies PNG card · Ctrl+V')}
+        </span>
       </div>
 
-      <div class="mt-2 flex items-center gap-2 text-[13px]">
+      <div class="mt-2 flex flex-wrap items-center gap-2 text-[13px]">
         <button
           type="button"
           title="Post on X"

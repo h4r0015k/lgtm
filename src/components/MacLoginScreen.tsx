@@ -10,6 +10,7 @@ export interface MacLoginScreenProps {
   setup: SetupId;
   gameMode: GameMode;
   initialName: string;
+  compact?: boolean;
   onUnlock: (name: string) => void;
   onBackToDesk: () => void;
   onTypeKey: () => void;
@@ -53,20 +54,34 @@ export function MacLoginScreen(props: MacLoginScreenProps) {
       class="flex h-full w-full flex-col justify-between text-[#f5f0e7] select-none"
       style={{ background: WALLPAPER_STYLES[props.setup] }}
     >
-      {/* Top macOS bar */}
-      <div class="flex items-center justify-between bg-black/35 px-7 py-2.5 font-medium">
-        <div class="flex items-center gap-3.5">
-          <DeskBackButton onClick={() => props.onBackToDesk()} />
+      {/* Top bar */}
+      <div
+        class={`flex items-center justify-between bg-black/35 font-medium ${
+          props.compact ? 'px-3.5 py-2 text-[13px]' : 'px-7 py-2.5'
+        }`}
+      >
+        <div class="flex items-center gap-2.5 sm:gap-3.5">
+          <DeskBackButton label={props.compact ? 'Menu' : 'Desk'} onClick={() => props.onBackToDesk()} />
           <span class="h-4 w-px bg-white/12" aria-hidden="true" />
-          <span class="font-mono text-[16px] leading-none text-[#d4cec3]">
+          <span
+            class={`font-mono leading-none text-[#d4cec3] ${
+              props.compact ? 'text-[13px]' : 'text-[16px]'
+            }`}
+          >
             prod-core &middot; {props.gameMode === 'release' ? 'Release Week' : 'Endless'}
           </span>
         </div>
-        <span class="font-mono text-[17px] leading-none text-[#efe9df]">Fri 4:42 PM</span>
+        <span
+          class={`font-mono leading-none text-[#efe9df] ${
+            props.compact ? 'text-[13px]' : 'text-[17px]'
+          }`}
+        >
+          Fri 4:42 PM
+        </span>
       </div>
 
-      {/* Minimal macOS account unlock */}
-      <div class="flex flex-1 flex-col items-center justify-center px-10 pb-8">
+      {/* Account unlock */}
+      <div class="flex flex-1 flex-col items-center justify-center px-6 pb-8 sm:px-10">
         <div class="flex h-24 w-24 items-center justify-center rounded-full border border-white/20 bg-white/10 font-mono text-[32px] font-semibold text-white">
           <Show
             when={hasDraft()}
@@ -96,7 +111,7 @@ export function MacLoginScreen(props: MacLoginScreenProps) {
           {rank().level} &middot; {rank().title}
         </div>
 
-        <form onSubmit={handleSubmit} class="relative mt-5 w-[320px]">
+        <form onSubmit={handleSubmit} class="relative mt-5 w-full max-w-[320px]">
           <input
             ref={inputRef}
             type="text"
@@ -133,7 +148,9 @@ export function MacLoginScreen(props: MacLoginScreenProps) {
           </button>
         </form>
 
-        <p class="mt-4 font-mono text-[13px] text-[#b4aea3]/85">Press Enter to unlock</p>
+        <Show when={!props.compact}>
+          <p class="mt-4 font-mono text-[13px] text-[#b4aea3]/85">Press Enter to unlock</p>
+        </Show>
       </div>
     </div>
   );

@@ -1,4 +1,4 @@
-import { For, Show } from 'solid-js';
+import { For, Show, createEffect, createSignal } from 'solid-js';
 import {
   ACHIEVEMENT_META,
   type CareerDelta,
@@ -7,6 +7,7 @@ import {
 import { computeGrade, formatDuration, type RunHistoryEntry } from '../../lib/reviewEngine';
 import type { ShareSummaryData } from '../../lib/share/formatShareText';
 import type { GameMode } from '../../types/setup';
+import { AuditDiffModal } from './AuditDiffModal';
 import { RunDiffStrip } from './RunDiffStrip';
 import { ShareBar } from './ShareBar';
 
@@ -23,11 +24,17 @@ export interface RunSummaryViewProps {
   history: RunHistoryEntry[];
   careerDelta: CareerDelta | null;
   accent: string;
+  compact?: boolean;
+  onInspectChange?: (open: boolean) => void;
   onNewRun: () => void;
   onBackToDesk: () => void;
 }
 
 export function RunSummaryView(props: RunSummaryViewProps) {
+  const [inspectIdx, setInspectIdx] = createSignal<number | null>(null);
+  createEffect(() => {
+    props.onInspectChange?.(inspectIdx() !== null);
+  });
   const grade = () => computeGrade(props.correct, props.reviewed, props.strikesLeft);
   const accuracy = () => (props.reviewed > 0 ? Math.round((props.correct / props.reviewed) * 100) : 0);
   const avgSec = () => {
@@ -53,10 +60,24 @@ export function RunSummaryView(props: RunSummaryViewProps) {
   });
 
   return (
-    <div class="flex min-h-0 flex-1 items-center justify-center px-10 py-6 font-mono">
-      <div class="grid w-full max-w-[1120px] grid-cols-12 overflow-hidden rounded-lg border border-white/12 bg-[#16171b]">
+    <div
+      class={`flex min-h-0 flex-1 justify-center font-mono ${
+        props.compact
+          ? 'items-start overflow-y-auto px-3.5 py-4'
+          : 'items-center px-10 py-6'
+      }`}
+    >
+      <div
+        class={`w-full max-w-[1120px] overflow-hidden rounded-lg border border-white/12 bg-[#16171b] ${
+          props.compact ? 'flex flex-col' : 'grid grid-cols-12'
+        }`}
+      >
         {/* Left: Release Sign-Off & Share */}
-        <div class="col-span-6 flex flex-col justify-between p-6">
+        <div
+          class={`flex flex-col justify-between ${
+            props.compact ? 'p-4' : 'col-span-6 p-6'
+          }`}
+        >
           <div>
             <div class="flex items-center justify-between">
               <span class="text-[12px] uppercase tracking-[0.16em] text-[#9b958a]">
@@ -191,7 +212,7 @@ export function RunSummaryView(props: RunSummaryViewProps) {
             </Show>
           </div>
 
-          <ShareBar data={shareData()} />
+          <ShareBar data={shareData()} compact={props.compact} />
 
           <div class="mt-4 flex gap-3">
             <button
@@ -207,44 +228,83 @@ export function RunSummaryView(props: RunSummaryViewProps) {
               onClick={() => props.onBackToDesk()}
               class="flex-1 cursor-pointer rounded border border-white/18 bg-white/[0.04] py-2.5 text-[15px] text-[#f0eae0] transition hover:border-white/35 hover:bg-white/10"
             >
-              Back to Desk
+              {props.compact ? 'Back to Menu' : 'Back to Desk'}
             </button>
           </div>
         </div>
 
         {/* PR Audit Log */}
-        <div class="col-span-6 flex min-h-0 flex-col border-l border-white/10 bg-[#121317] p-5">
+        <div
+          class={`flex min-h-0 flex-col bg-[#121317] ${
+            props.compact
+              ? 'border-t border-white/10 p-4'
+              : 'col-span-6 border-l border-white/10 p-5'
+          }`}
+        >
           <div class="flex items-center justify-between border-b border-white/10 pb-2.5 text-[12px] uppercase tracking-wider text-[#9b958a]">
             <span>PR Audit Log</span>
-            <span>
+            <span class="normal-case tracking-normal text-[#7f796f]">
+              {props.compact ? 'Tap row' : 'Click any PR to inspect'} &middot;{' '}
               {props.correct}/{props.reviewed} Clean
             </span>
           </div>
-          <div class="mac-scroll mt-1 max-h-[430px] flex-1 divide-y divide-white/[0.06] overflow-y-auto pr-1 text-[13px]">
+          <div
+            class={`mac-scroll mt-1 flex-1 divide-y divide-white/[0.06] overflow-y-auto pr-1 text-[13px] ${
+              props.compact ? 'max-h-[300px]' : 'max-h-[430px]'
+            }`}
+          >
             <For each={props.history}>
-              {(entry) => (
-                <div class="flex items-center justify-between gap-3 py-2.5">
-                  <div class="flex min-w-0 items-center gap-2.5">
+              {(entry, idx) => (
+                <button
+                  type="button"
+                  disabled={!entry.pr}
+                  onClick={() => {
+                    if (entry.pr) setInspectIdx(idx());
+                  }}
+                  class={`flex w-full items-center justify-between gap-3 rounded px-1.5 py-2.5 text-left transition ${
+                    entry.pr ? 'cursor-pointer hover:bg-white/[0.04]' : 'cursor-default'
+                  }`}
+                >
+                  <div class="flex min-w-0 items-center gap-2">
                     <span class={entry.correct ? 'text-emerald-400' : 'text-rose-400'}>
                       {entry.correct ? '✓' : '✗'}
                     </span>
                     <span class="shrink-0 text-[#8e887e]">#{entry.prNumber}</span>
+                    <Show when={entry.round === 2}>
+                      <span class="shrink-0 rounded border border-sky-400/35 bg-sky-500/12 px-1 py-0.5 text-[9px] font-semibold text-sky-200 uppercase">
+                        R2
+                      </span>
+                    </Show>
                     <span class="truncate text-[#e6e0d5]">{entry.title}</span>
                   </div>
-                  <div class="flex shrink-0 items-center gap-3 text-[12px] tabular-nums">
+                  <div class="flex shrink-0 items-center gap-2.5 text-[12px] tabular-nums">
                     <span class="text-[#8e887e]">
                       {entry.elapsedSec >= 60 ? formatDuration(entry.elapsedSec) : `${entry.elapsedSec}s`}
                     </span>
                     <span class={`w-10 text-right ${entry.correct ? 'text-emerald-300' : 'text-rose-300/90'}`}>
                       {entry.correct ? `+${entry.points}` : entry.confident ? '-2' : '-1'}
                     </span>
+                    <Show when={entry.pr}>
+                      <span class="text-[#7f796f]">&rsaquo;</span>
+                    </Show>
                   </div>
-                </div>
+                </button>
               )}
             </For>
           </div>
         </div>
       </div>
+
+      <Show when={inspectIdx() !== null}>
+        <AuditDiffModal
+          entries={props.history}
+          selectedIndex={inspectIdx()!}
+          accent={props.accent}
+          compact={props.compact}
+          onSelectIndex={(next) => setInspectIdx(next)}
+          onClose={() => setInspectIdx(null)}
+        />
+      </Show>
     </div>
   );
 }

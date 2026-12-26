@@ -59,6 +59,7 @@ export interface ReviewWorkbenchProps {
   setup: SetupId;
   gameMode: GameMode;
   reviewerName: string;
+  compact?: boolean;
   onBackToDesk: () => void;
   onAlertStateChange: (alert: boolean) => void;
   onBossModeChange?: (boss: boolean) => void;
@@ -96,6 +97,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     props.gameMode === 'release' ? readBestReleaseScore() : readBestEndless(),
   );
   const [confirmExit, setConfirmExit] = createSignal(false);
+  const [auditModalOpen, setAuditModalOpen] = createSignal(false);
   const [finished, setFinished] = createSignal(false);
   const [careerDelta, setCareerDelta] = createSignal<CareerDelta | null>(null);
   const [prElapsedSec, setPrElapsedSec] = createSignal(0);
@@ -245,6 +247,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     setBossSlain(false);
     setHistory([]);
     setConfirmExit(false);
+    setAuditModalOpen(false);
     setFinished(false);
     setCareerDelta(null);
     setPrElapsedSec(0);
@@ -369,6 +372,11 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
           points: bd.total,
           confident,
           isBoss: boss,
+          pr,
+          flagged: flagged(),
+          detail: res.detail,
+          round: pr.round,
+          round2Kind: pr.round2Kind,
         },
       ]);
 
@@ -415,6 +423,12 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
           points: 0,
           confident,
           isBoss: boss,
+          pr,
+          flagged: flagged(),
+          detail: res.detail,
+          fallout: res.fallout,
+          round: pr.round,
+          round2Kind: pr.round2Kind,
         },
       ]);
 
@@ -564,6 +578,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
   registerReviewHotkeys({
     isConfirmExitOpen: confirmExit,
     isFinished: finished,
+    isSubModalOpen: auditModalOpen,
     hasResult: () => Boolean(result()),
     canCycleFiles: () => currentPr().files.length > 1,
     canReject: () => Boolean(flagged()),
@@ -618,6 +633,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
         prIndex={index()}
         deckLength={deck().length}
         strikesLeft={strikesLeft()}
+        compact={props.compact}
         onRequestExit={requestExit}
       />
 
@@ -637,16 +653,48 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
             history={history()}
             careerDelta={careerDelta()}
             accent={accent()}
+            compact={props.compact}
+            onInspectChange={setAuditModalOpen}
             onNewRun={resetRun}
             onBackToDesk={() => props.onBackToDesk()}
           />
         }
       >
-        <div class="grid min-h-0 flex-1 grid-cols-12 gap-5 px-7 py-5">
-          <div class="col-span-8 flex min-h-0 flex-col gap-3">
-            <div class="truncate font-mono text-[19px] font-semibold text-[#faf5ec]">
-              {currentPr().title}
-            </div>
+        <div
+          class={
+            props.compact
+              ? 'flex min-h-0 flex-1 flex-col'
+              : 'grid min-h-0 flex-1 grid-cols-12 gap-5 px-7 py-5'
+          }
+        >
+          <div
+            class={
+              props.compact
+                ? 'flex min-h-0 flex-1 flex-col gap-2 px-3 pt-2.5 pb-2'
+                : 'col-span-8 flex min-h-0 flex-col gap-3'
+            }
+          >
+            <Show
+              when={!props.compact}
+              fallback={
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between gap-2 font-mono text-[11px] text-[#9b958a]">
+                    <span class="truncate text-[#ded8cd]">{currentPr().author}</span>
+                    <span class="shrink-0 text-emerald-300">{currentPr().checks}</span>
+                  </div>
+                  <div class="font-mono text-[15px] leading-snug font-semibold text-[#faf5ec]">
+                    {currentPr().title}
+                  </div>
+                  <p class="line-clamp-2 font-sans text-[12.5px] leading-snug text-[#b8b2a7]">
+                    {currentPr().summary}
+                  </p>
+                </div>
+              }
+            >
+              <div class="truncate font-mono text-[19px] font-semibold text-[#faf5ec]">
+                {currentPr().title}
+              </div>
+            </Show>
             <DiffViewer
               prId={currentPr().id}
               files={currentPr().files}
@@ -662,6 +710,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
               hotWindowRatio={hotWindowRatio()}
               hotWindowLeftSec={hotWindowLeftSec()}
               rushStreak={rushStreak()}
+              compact={props.compact}
               followUpCommit={currentPr().followUpCommit}
               followUpNote={currentPr().followUpNote}
               accent={accent()}
@@ -684,6 +733,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
             scanUsedOnPr={Boolean(scanResult())}
             rechargedScan={rechargedScan()}
             confidentArmed={confidentArmed()}
+            compact={props.compact}
             accent={accent()}
             onScanDiff={activateScan}
             onToggleConfident={toggleConfident}
@@ -693,7 +743,11 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
           />
         </div>
 
-        <SlackToast ping={slackPing()} onDismiss={() => setSlackPing(null)} />
+        <SlackToast
+          ping={slackPing()}
+          compact={props.compact}
+          onDismiss={() => setSlackPing(null)}
+        />
         <BossDiffBanner
           visible={showBossBanner()}
           prNumber={currentPr().prNumber}

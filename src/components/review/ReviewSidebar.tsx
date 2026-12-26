@@ -14,6 +14,7 @@ export interface ReviewSidebarProps {
   scanUsedOnPr: boolean;
   rechargedScan: boolean;
   confidentArmed: boolean;
+  compact?: boolean;
   accent: string;
   onScanDiff: () => void;
   onToggleConfident: () => void;
@@ -56,7 +57,165 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
   };
 
   return (
-    <aside class="col-span-4 flex min-h-0 flex-col justify-between rounded-lg border border-white/12 bg-[#18191d] p-4 font-mono">
+    <Show
+      when={!props.compact}
+      fallback={
+        <aside class="shrink-0 border-t border-white/12 bg-[#18191d] px-3.5 py-3 font-mono">
+          <Show
+            when={props.result}
+            keyed
+            fallback={
+              <div class="space-y-2.5">
+                <div class="flex items-center justify-between gap-2 text-[12px]">
+                  <div class="flex items-center gap-1.5">
+                    <button
+                      type="button"
+                      disabled={props.scanUsedOnPr || props.scanCharges <= 0}
+                      onClick={() => props.onScanDiff()}
+                      class={`flex items-center gap-1.5 rounded border px-2.5 py-1.5 transition ${
+                        props.scanUsedOnPr
+                          ? 'cursor-default border-amber-400/35 bg-amber-500/10 text-amber-200'
+                          : props.scanCharges > 0
+                            ? 'cursor-pointer border-white/18 bg-white/[0.04] text-[#ece6db]'
+                            : 'cursor-not-allowed border-white/8 bg-transparent text-[#67625a]'
+                      }`}
+                    >
+                      <span>{props.scanUsedOnPr ? 'Scanned' : 'Scan'}</span>
+                      <span class="flex items-center gap-1">
+                        <For each={Array.from({ length: props.maxScanCharges })}>
+                          {(_, idx) => (
+                            <span
+                              class={`h-1.5 w-1.5 rounded-full ${
+                                idx() < props.scanCharges ? 'bg-amber-300' : 'bg-white/15'
+                              }`}
+                            />
+                          )}
+                        </For>
+                      </span>
+                    </button>
+
+                    <button
+                      type="button"
+                      aria-pressed={props.confidentArmed}
+                      onClick={() => props.onToggleConfident()}
+                      class={`cursor-pointer rounded border px-2.5 py-1.5 font-medium transition ${
+                        props.confidentArmed
+                          ? 'border-amber-400/75 bg-amber-500/22 text-amber-100'
+                          : 'border-white/18 bg-white/[0.04] text-[#d6d0c4]'
+                      }`}
+                    >
+                      {props.confidentArmed ? '2x On' : '2x'}
+                    </button>
+                  </div>
+
+                  <div class="min-w-0 truncate text-right">
+                    <Show
+                      when={flaggedLabel()}
+                      fallback={<span class="text-[#8d877d]">Tap a line to flag</span>}
+                    >
+                      {(label) => (
+                        <span class="inline-flex items-center gap-1.5 text-[#efeae0]">
+                          <span
+                            class="h-2 w-2 rounded-full"
+                            style={{ 'background-color': props.accent }}
+                          />
+                          <span>{label()}</span>
+                        </span>
+                      )}
+                    </Show>
+                  </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2.5">
+                  <button
+                    type="button"
+                    disabled={!props.flagged}
+                    onClick={() => props.onReject()}
+                    class={`min-h-[44px] rounded border px-3 py-2 text-[14px] font-medium transition ${
+                      props.flagged
+                        ? 'cursor-pointer border-white/30 bg-white/[0.08] text-[#faf5ec]'
+                        : 'cursor-not-allowed border-white/8 bg-transparent text-[#6f6a61]'
+                    }`}
+                  >
+                    {props.confidentArmed ? 'Reject (2x)' : 'Request Changes'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => props.onApprove()}
+                    class="min-h-[44px] cursor-pointer rounded px-3 py-2 text-[14px] font-semibold text-white transition"
+                    style={{ 'background-color': props.accent }}
+                  >
+                    {props.confidentArmed ? 'Approve (2x)' : 'Approve'}
+                  </button>
+                </div>
+              </div>
+            }
+          >
+            {(res) => (
+              <div class="space-y-2.5">
+                <div class="mac-scroll max-h-[30vh] space-y-2 overflow-y-auto pr-1">
+                  <div class="flex items-center justify-between">
+                    <span
+                      class={`text-[16px] font-semibold ${res.correct ? 'text-emerald-300' : 'text-rose-300'}`}
+                    >
+                      {res.headline}
+                    </span>
+                    {res.strikeLost ? (
+                      <span class="rounded bg-rose-500/20 px-2 py-0.5 text-[12px] font-medium text-rose-300">
+                        -{res.strikesDelta} {res.strikesDelta > 1 ? 'Strikes' : 'Strike'}
+                      </span>
+                    ) : (
+                      <span class="rounded bg-emerald-500/18 px-2 py-0.5 text-[12px] font-medium text-emerald-300">
+                        +{props.lastPoints} pts
+                      </span>
+                    )}
+                  </div>
+
+                  <Show when={res.correct && props.scoreBreakdown}>
+                    {(bd) => (
+                      <div class="space-y-0.5 text-[11px] text-[#9b958a]">
+                        <div>{formatBreakdownLine(bd())}</div>
+                        <Show when={props.rechargedScan}>
+                          <div class="text-sky-300">+1 scan charge refilled</div>
+                        </Show>
+                      </div>
+                    )}
+                  </Show>
+
+                  <div
+                    class="border-l-2 pl-2.5 font-sans text-[13px] leading-snug text-[#ded8cc]"
+                    style={{ 'border-color': persona().color }}
+                  >
+                    <span class="font-mono text-[11px] text-[#9b958a]">{props.pr.author}: </span>
+                    &ldquo;{botSpeech()}&rdquo;
+                  </div>
+
+                  <p class="font-sans text-[13.5px] leading-relaxed text-[#e0dad0]">{res.detail}</p>
+
+                  <Show when={res.fallout}>
+                    {(fallout) => (
+                      <div class="rounded border border-rose-500/30 bg-rose-500/12 p-2.5 text-[12.5px] leading-snug text-rose-200/95">
+                        {fallout()}
+                      </div>
+                    )}
+                  </Show>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => props.onNext()}
+                  class="min-h-[44px] w-full cursor-pointer rounded px-4 py-2.5 text-[15px] font-semibold text-white transition"
+                  style={{ 'background-color': props.accent }}
+                >
+                  Next PR
+                </button>
+              </div>
+            )}
+          </Show>
+        </aside>
+      }
+    >
+      <aside class="col-span-4 flex min-h-0 flex-col justify-between rounded-lg border border-white/12 bg-[#18191d] p-4 font-mono">
       <Show
         when={props.result}
         keyed
@@ -259,6 +418,7 @@ export function ReviewSidebar(props: ReviewSidebarProps) {
           </>
         )}
       </Show>
-    </aside>
+      </aside>
+    </Show>
   );
 }

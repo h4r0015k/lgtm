@@ -10,6 +10,7 @@ import { RunDiffStrip } from './RunDiffStrip';
 export interface SharedScorecardViewProps {
   setup: SetupId;
   shared: SharedScorePayload;
+  compact?: boolean;
   onPlayChallenge: (mode: GameMode) => void;
   onBackToDesk: () => void;
 }
@@ -44,12 +45,22 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
   return (
     <div class="relative flex h-full w-full flex-col bg-[#131417] text-[#efeae0] select-none">
       {/* Top HUD Bar */}
-      <div class="flex items-center justify-between border-b border-white/10 bg-[#1a1b20] px-7 py-3 font-mono">
-        <div class="flex items-center gap-3.5">
-          <DeskBackButton onClick={() => props.onBackToDesk()} />
+      <div
+        class={`flex items-center justify-between border-b border-white/10 bg-[#1a1b20] font-mono ${
+          props.compact ? 'px-3.5 py-2' : 'px-7 py-3'
+        }`}
+      >
+        <div class="flex items-center gap-2.5 sm:gap-3.5">
+          <DeskBackButton label={props.compact ? 'Menu' : 'Desk'} onClick={() => props.onBackToDesk()} />
           <span class="h-4 w-px bg-white/12" aria-hidden="true" />
-          <span class="text-[16px] leading-none text-[#d4cec3]">Shared Challenge</span>
-          <span class="rounded border border-white/12 bg-black/35 px-2.5 py-0.5 text-[13px] text-[#aba59a]">
+          <span
+            class={`leading-none text-[#d4cec3] ${
+              props.compact ? 'text-[13px]' : 'text-[16px]'
+            }`}
+          >
+            Shared Challenge
+          </span>
+          <span class="rounded border border-white/12 bg-black/35 px-2 py-0.5 text-[12px] text-[#aba59a]">
             TS
           </span>
         </div>
@@ -61,8 +72,18 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
       </div>
 
       {/* Centered Challenge Scorecard */}
-      <div class="flex min-h-0 flex-1 items-center justify-center px-10 py-8 font-mono">
-        <div class="w-full max-w-[740px] rounded-lg border border-white/12 bg-[#16171b] p-8">
+      <div
+        class={`flex min-h-0 flex-1 justify-center font-mono ${
+          props.compact
+            ? 'items-start overflow-y-auto px-3.5 py-4'
+            : 'items-center px-10 py-8'
+        }`}
+      >
+        <div
+          class={`w-full max-w-[740px] rounded-lg border border-white/12 bg-[#16171b] ${
+            props.compact ? 'p-5' : 'p-8'
+          }`}
+        >
           <div class="flex items-center justify-between">
             <span class="text-[12px] uppercase tracking-[0.16em] text-[#9b958a]">
               {props.shared.reviewerName
@@ -113,7 +134,11 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
             </div>
           )}
 
-          <div class="mt-5 grid grid-cols-4 gap-5 border-y border-white/10 py-4 text-[15px]">
+          <div
+            class={`mt-5 grid border-y border-white/10 py-4 text-[15px] ${
+              props.compact ? 'grid-cols-2 gap-4' : 'grid-cols-4 gap-5'
+            }`}
+          >
             <div>
               <div class="text-[12px] text-[#8e887e]">Score</div>
               <div class="mt-1 text-[24px] font-semibold text-[#faf5ec]">
@@ -149,7 +174,7 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
             </div>
           </div>
 
-          <div class="mt-6 flex gap-3">
+          <div class={`mt-6 flex gap-3 ${props.compact ? 'flex-col' : ''}`}>
             <button
               type="button"
               onClick={() => props.onPlayChallenge(props.shared.gameMode)}
@@ -165,7 +190,7 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
               onClick={() => props.onBackToDesk()}
               class="flex-1 cursor-pointer rounded border border-white/18 bg-white/[0.04] py-3 text-[16px] text-[#f0eae0] transition hover:border-white/35 hover:bg-white/10"
             >
-              Back to Desk
+              {props.compact ? 'Back to Menu' : 'Back to Desk'}
             </button>
           </div>
         </div>

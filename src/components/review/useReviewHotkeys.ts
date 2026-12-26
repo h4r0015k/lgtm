@@ -3,6 +3,7 @@ import { onCleanup, onMount } from 'solid-js';
 export interface ReviewHotkeyHandlers {
   isConfirmExitOpen: () => boolean;
   isFinished: () => boolean;
+  isSubModalOpen?: () => boolean;
   hasResult: () => boolean;
   canCycleFiles: () => boolean;
   canReject: () => boolean;
@@ -23,6 +24,7 @@ export interface ReviewHotkeyHandlers {
 export function registerReviewHotkeys(handlers: ReviewHotkeyHandlers): void {
   onMount(() => {
     const onKeyDown = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       if (handlers.isConfirmExitOpen()) {
         if (e.key === 'Escape') {
           e.preventDefault();
@@ -34,7 +36,7 @@ export function registerReviewHotkeys(handlers: ReviewHotkeyHandlers): void {
         return;
       }
       if (handlers.isFinished()) {
-        if (e.key === 'Escape') handlers.onConfirmExit();
+        if (e.key === 'Escape' && !handlers.isSubModalOpen?.()) handlers.onConfirmExit();
         return;
       }
       if (e.key === 'Escape') {

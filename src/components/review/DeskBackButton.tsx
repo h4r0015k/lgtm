@@ -1,4 +1,5 @@
 export interface DeskBackButtonProps {
+  label?: string;
   onClick: () => void;
 }
 
@@ -20,7 +21,7 @@ export function DeskBackButton(props: DeskBackButtonProps) {
       >
         <path d="M15 18l-6-6 6-6" />
       </svg>
-      <span class="leading-none">Desk</span>
+      <span class="leading-none">{props.label ?? 'Desk'}</span>
     </button>
   );
 }

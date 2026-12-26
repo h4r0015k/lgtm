@@ -1,8 +1,12 @@
 import { Show, createEffect, createSignal, onCleanup, onMount } from 'solid-js';
 import { render } from 'solid-js/web';
+import { MacLoginScreen } from './components/MacLoginScreen';
 import { MacScreenRouter } from './components/MacScreenRouter';
+import { MobileStartView } from './components/MobileStartView';
 import { RightStartPanel } from './components/RightStartPanel';
 import { SetupSwitcher } from './components/SetupSwitcher';
+import { ReviewWorkbench } from './components/review/ReviewWorkbench';
+import { SharedScorecardView } from './components/review/SharedScorecardView';
 import { createAmbientBed } from './lib/audio/ambientBed';
 import {
   getAudioVolume,
@@ -33,12 +37,13 @@ import {
   decodeScoreFromSearch,
   type SharedScorePayload,
 } from './lib/share/scoreLink';
-import { WorkstationScene } from './three/WorkstationScene';
 import { SCREEN_PX_H, SCREEN_PX_W } from './three/constants';
+import type { WorkstationScene } from './three/WorkstationScene';
 import type { CameraMode, GameMode, LanguageId, SetupId } from './types/setup';
 
 const SETUP_KEY = 'lgtm:setup';
 const LANG_KEY = 'lgtm:lang';
+const COMPACT_BREAKPOINT = 900;
 
 function readStoredSetup(): SetupId {
   const val = localStorage.getItem(SETUP_KEY);
@@ -88,16 +93,23 @@ export default function App() {
   const [muted, setMuted] = createSignal(isAudioMuted());
   const [volume, setVolume] = createSignal(getAudioVolume());
   const [sceneReady, setSceneReady] = createSignal(false);
+  const [isCompact, setIsCompact] = createSignal(
+    typeof window !== 'undefined' && window.innerWidth < COMPACT_BREAKPOINT,
+  );
 
   const ambientBed = createAmbientBed();
   let viewportRef: HTMLDivElement | undefined;
   let scene: WorkstationScene | undefined;
+  let disposeScreen: (() => void) | undefined;
   let hasPlayedSitSound = false;
   let wakeTimer: number | undefined;
   let mountRafId: number | undefined;
   let readyDelayTimer: number | undefined;
   let failsafeTimer: number | undefined;
   let settled = false;
+  let disposed = false;
+  let desktopMounted = false;
+  let mounted = false;
 
   const clearWakeTimer = () => {
     if (wakeTimer !== undefined) {
@@ -129,7 +141,7 @@ export default function App() {
     clearWakeTimer();
     unlockAudio();
     playStartTransition();
-    if (!hasPlayedSitSound && cameraMode() === 'menu') {
+    if (!isCompact() && !hasPlayedSitSound && cameraMode() === 'menu') {
       hasPlayedSitSound = true;
       playChairPull();
       setScreenAwake(false);
@@ -200,82 +212,121 @@ export default function App() {
     }
   };
 
-  onMount(() => {
-    if (!viewportRef) return;
-    const macScreenEl = document.createElement('div');
-    macScreenEl.className = 'css3d-screen-surface overflow-hidden rounded-[6px]';
-    macScreenEl.style.width = `${SCREEN_PX_W}px`;
-    macScreenEl.style.height = `${SCREEN_PX_H}px`;
+  const markSceneReady = () => {
+    if (settled || disposed) return;
+    settled = true;
+    window.clearTimeout(failsafeTimer);
+    setSceneReady(true);
+    dismissBootLoader();
+  };
 
-    const disposeScreen = render(
-      () => (
-        <MacScreenRouter
-          cameraMode={cameraMode()}
-          screenAwake={screenAwake()}
-          setup={setup()}
-          gameMode={gameMode()}
-          reviewerName={reviewerName()}
-          resolvedReviewerName={resolvedReviewerName()}
-          needsLogin={needsLogin()}
-          sharedScore={sharedScore()}
-          onUnlock={handleUnlock}
-          onBackToDesk={backToDesk}
-          onTypeKey={() => {
-            playKeyThock('hover');
-            scene?.pulseKeys(1);
-          }}
-          onPlaySharedChallenge={playSharedChallenge}
-          onExitSharedScore={exitSharedScore}
-          onAlertStateChange={(alert) => scene?.setPagerAlert(alert)}
-          onBossModeChange={(boss) => scene?.setBossTension(boss)}
-          onTrophiesUpdated={(trophies) => scene?.setTrophies(trophies)}
-        />
-      ),
-      macScreenEl,
-    );
+  const settleReadyWithFonts = (mountTime: number, minFloor: number) => {
+    const fontsReady = document.fonts?.ready ?? Promise.resolve();
+    const fontCap = new Promise<void>((r) => window.setTimeout(r, 600));
+    void Promise.race([fontsReady, fontCap]).then(() => {
+      if (disposed || settled) return;
+      const remaining = Math.max(0, minFloor - (performance.now() - mountTime));
+      if (remaining > 0) {
+        readyDelayTimer = window.setTimeout(markSceneReady, remaining);
+      } else {
+        markSceneReady();
+      }
+    });
+  };
 
-    const markSceneReady = () => {
-      if (settled) return;
-      settled = true;
-      window.clearTimeout(failsafeTimer);
-      setSceneReady(true);
-      dismissBootLoader();
-    };
+  const disposeDesktopScene = () => {
+    if (mountRafId !== undefined) {
+      cancelAnimationFrame(mountRafId);
+      mountRafId = undefined;
+    }
+    desktopMounted = false;
+    disposeScreen?.();
+    disposeScreen = undefined;
+    scene?.dispose();
+    scene = undefined;
+  };
 
-    const mountTime = performance.now();
-    const minFloor = initialShared ? 0 : 280;
-    failsafeTimer = window.setTimeout(markSceneReady, 4500);
-
-    mountRafId = requestAnimationFrame(() => {
-      if (!viewportRef) return;
+  const mountDesktopScene = (mountTime: number, minFloor: number) => {
+    if (desktopMounted || disposed) return;
+    desktopMounted = true;
+    mountRafId = requestAnimationFrame(async () => {
+      mountRafId = undefined;
+      if (disposed || isCompact() || !viewportRef) {
+        desktopMounted = false;
+        return;
+      }
       try {
-        scene = new WorkstationScene({
+        const { WorkstationScene: SceneCtor } = await import('./three/WorkstationScene');
+        if (disposed || isCompact() || !viewportRef) {
+          desktopMounted = false;
+          return;
+        }
+        const macScreenEl = document.createElement('div');
+        macScreenEl.className = 'css3d-screen-surface overflow-hidden rounded-[6px]';
+        macScreenEl.style.width = `${SCREEN_PX_W}px`;
+        macScreenEl.style.height = `${SCREEN_PX_H}px`;
+
+        disposeScreen = render(
+          () => (
+            <MacScreenRouter
+              cameraMode={cameraMode()}
+              screenAwake={screenAwake()}
+              setup={setup()}
+              gameMode={gameMode()}
+              reviewerName={reviewerName()}
+              resolvedReviewerName={resolvedReviewerName()}
+              needsLogin={needsLogin()}
+              sharedScore={sharedScore()}
+              onUnlock={handleUnlock}
+              onBackToDesk={backToDesk}
+              onTypeKey={() => {
+                playKeyThock('hover');
+                scene?.pulseKeys(1);
+              }}
+              onPlaySharedChallenge={playSharedChallenge}
+              onExitSharedScore={exitSharedScore}
+              onAlertStateChange={(alert) => scene?.setPagerAlert(alert)}
+              onBossModeChange={(boss) => scene?.setBossTension(boss)}
+              onTrophiesUpdated={(trophies) => scene?.setTrophies(trophies)}
+            />
+          ),
+          macScreenEl,
+        );
+
+        scene = new SceneCtor({
           container: viewportRef,
           macScreenEl,
           initialTheme: setup(),
           initialTrophies: readCareerProfile().trophies,
-          onFirstFrame: () => {
-            const fontsReady = document.fonts?.ready ?? Promise.resolve();
-            const fontCap = new Promise<void>((r) => window.setTimeout(r, 600));
-            void Promise.race([fontsReady, fontCap]).then(() => {
-              const remaining = Math.max(0, minFloor - (performance.now() - mountTime));
-              if (remaining > 0) {
-                readyDelayTimer = window.setTimeout(markSceneReady, remaining);
-              } else {
-                markSceneReady();
-              }
-            });
-          },
+          onFirstFrame: () => settleReadyWithFonts(mountTime, minFloor),
         });
+        if (cameraMode() === 'focus') {
+          scene.setMode('focus', true);
+        }
       } catch {
+        desktopMounted = false;
         window.clearTimeout(failsafeTimer);
         showBootError('WebGL is required to run the 3D desk.');
-        return;
-      }
-      if (cameraMode() === 'focus') {
-        scene.setMode('focus', true);
       }
     });
+  };
+
+  onMount(() => {
+    const mountTime = performance.now();
+    const minFloor = initialShared ? 0 : 280;
+    failsafeTimer = window.setTimeout(markSceneReady, 4500);
+
+    const mq = window.matchMedia(`(max-width: ${COMPACT_BREAKPOINT - 1}px)`);
+    const syncCompact = () => setIsCompact(mq.matches);
+    syncCompact();
+    mq.addEventListener('change', syncCompact);
+
+    if (isCompact()) {
+      settleReadyWithFonts(mountTime, initialShared ? 0 : 160);
+    } else {
+      mountDesktopScene(mountTime, minFloor);
+    }
+    mounted = true;
 
     const stopUnlockSub = onAudioUnlocked(() => ambientBed.start(setup()));
     const onGestureUnlock = () => unlockAudio();
@@ -283,7 +334,7 @@ export default function App() {
     window.addEventListener('keydown', onGestureUnlock, { once: true });
 
     const onKeyDown = (e: KeyboardEvent) => {
-      if (!sceneReady()) return;
+      if (!sceneReady() || isCompact()) return;
       const target = e.target as HTMLElement | null;
       if (
         target &&
@@ -300,7 +351,8 @@ export default function App() {
     window.addEventListener('keydown', onKeyDown);
 
     onCleanup(() => {
-      if (mountRafId !== undefined) cancelAnimationFrame(mountRafId);
+      disposed = true;
+      mq.removeEventListener('change', syncCompact);
       window.clearTimeout(readyDelayTimer);
       window.clearTimeout(failsafeTimer);
       clearWakeTimer();
@@ -309,9 +361,19 @@ export default function App() {
       window.removeEventListener('keydown', onGestureUnlock);
       window.removeEventListener('keydown', onKeyDown);
       ambientBed.dispose();
-      disposeScreen();
-      scene?.dispose();
+      disposeDesktopScene();
     });
+  });
+
+  createEffect(() => {
+    const compact = isCompact();
+    if (!mounted) return;
+    if (compact) {
+      disposeDesktopScene();
+      settleReadyWithFonts(performance.now(), 0);
+    } else {
+      mountDesktopScene(performance.now(), 0);
+    }
   });
 
   createEffect(() => {
@@ -328,38 +390,109 @@ export default function App() {
 
   createEffect(() => {
     const shared = sharedScore();
+    const robotsMeta = document.querySelector('meta[name="robots"]');
     if (shared) {
+      robotsMeta?.setAttribute('content', 'noindex, follow');
       const grade = computeGrade(shared.correct, shared.reviewed, shared.strikesLeft);
       document.title = shared.reviewerName
         ? `${shared.reviewerName} scored Grade ${grade.letter} (${shared.score.toLocaleString()} pts) — LGTM?`
         : `Grade ${grade.letter} (${shared.score.toLocaleString()} pts) — LGTM?`;
     } else {
-      document.title = 'LGTM? — AI Pull Request Review Game';
+      robotsMeta?.setAttribute('content', 'index, follow');
+      document.title = 'LGTM? — AI Code & Pull Request Review Game';
     }
   });
 
   return (
     <main
-      aria-label="LGTM? AI Pull Request Review Game"
-      class="relative h-screen w-screen overflow-hidden bg-[#161310]"
+      aria-label="LGTM? AI Code and Pull Request Review Game"
+      class="relative h-[100dvh] w-screen overflow-hidden bg-[#161310]"
     >
-      <div ref={viewportRef} class="absolute inset-0" />
-      <Show when={sceneReady() && cameraMode() === 'menu'}>
-        <RightStartPanel
-          setup={setup()}
-          language={language()}
-          muted={muted()}
-          volume={volume()}
-          onSelectLanguage={selectLanguage}
-          onStartGame={startGame}
-          onToggleMute={toggleMute}
-          onChangeVolume={changeVolume}
-          onHoverAction={() => {
-            playKeyThock('hover');
-            scene?.pulseKeys(1);
-          }}
-        />
-        <SetupSwitcher setup={setup()} onSelect={selectSetup} />
+      <section class="sr-only" aria-label="About LGTM?">
+        <h2>LGTM? — Interactive TypeScript Code Review Game</h2>
+        <p>
+          Review realistic AI-generated TypeScript pull requests across Release Week and Endless modes.
+          Spot subtle production bugs in security, async handling, concurrency, state management, logic,
+          and testing before Friday&apos;s 5 PM deploy freeze, challenge Round 2 follow-up commits,
+          chain fast reviews inside the Hot Window, and inspect every diff in the post-run audit log.
+        </p>
+      </section>
+      <Show
+        when={!isCompact()}
+        fallback={
+          <div class="flex h-full w-full flex-col bg-[#131417]">
+            <Show
+              when={!sharedScore()}
+              fallback={
+                <SharedScorecardView
+                  setup={setup()}
+                  shared={sharedScore()!}
+                  compact
+                  onPlayChallenge={playSharedChallenge}
+                  onBackToDesk={exitSharedScore}
+                />
+              }
+            >
+              <Show
+                when={cameraMode() === 'focus'}
+                fallback={
+                  <MobileStartView
+                    setup={setup()}
+                    language={language()}
+                    muted={muted()}
+                    onSelectSetup={selectSetup}
+                    onSelectLanguage={selectLanguage}
+                    onStartGame={startGame}
+                    onToggleMute={toggleMute}
+                  />
+                }
+              >
+                <Show
+                  when={!needsLogin()}
+                  fallback={
+                    <MacLoginScreen
+                      setup={setup()}
+                      gameMode={gameMode()}
+                      initialName={reviewerName()}
+                      compact
+                      onUnlock={handleUnlock}
+                      onBackToDesk={backToDesk}
+                      onTypeKey={() => playKeyThock('hover')}
+                    />
+                  }
+                >
+                  <ReviewWorkbench
+                    setup={setup()}
+                    gameMode={gameMode()}
+                    reviewerName={resolvedReviewerName()}
+                    compact
+                    onBackToDesk={backToDesk}
+                    onAlertStateChange={() => {}}
+                  />
+                </Show>
+              </Show>
+            </Show>
+          </div>
+        }
+      >
+        <div ref={viewportRef} class="absolute inset-0" />
+        <Show when={sceneReady() && cameraMode() === 'menu'}>
+          <RightStartPanel
+            setup={setup()}
+            language={language()}
+            muted={muted()}
+            volume={volume()}
+            onSelectLanguage={selectLanguage}
+            onStartGame={startGame}
+            onToggleMute={toggleMute}
+            onChangeVolume={changeVolume}
+            onHoverAction={() => {
+              playKeyThock('hover');
+              scene?.pulseKeys(1);
+            }}
+          />
+          <SetupSwitcher setup={setup()} onSelect={selectSetup} />
+        </Show>
       </Show>
     </main>
   );

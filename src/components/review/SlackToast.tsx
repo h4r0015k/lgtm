@@ -3,6 +3,7 @@ import type { SlackPing } from '../../lib/botPersonas';
 
 export interface SlackToastProps {
   ping: SlackPing | null;
+  compact?: boolean;
   onDismiss: () => void;
 }
 
@@ -28,7 +29,11 @@ export function SlackToast(props: SlackToastProps) {
 
         return (
           <div
-            class={`pointer-events-auto anim-slack-in absolute bottom-8 left-10 z-20 w-[390px] rounded-lg border px-4 py-3 font-sans shadow-2xl ${frameClass}`}
+            class={`pointer-events-auto anim-slack-in z-20 rounded-lg border px-4 py-3 font-sans shadow-2xl ${frameClass} ${
+              props.compact
+                ? 'fixed inset-x-3 bottom-[124px] w-auto'
+                : 'absolute bottom-8 left-10 w-[390px]'
+            }`}
           >
             <div class="flex items-center justify-between gap-2 font-mono text-[12px]">
               <div class="flex items-center gap-2 text-[#e8e2d7]">
