@@ -31,7 +31,7 @@ export function SetupSwitcher(props: SetupSwitcherProps) {
       </div>
 
       <div class="pointer-events-auto flex items-center gap-2 pb-1 text-[12px] text-[#ded8cd]/70">
-        <span class="opacity-65">v0.3.0</span>
+        <span class="opacity-65">v0.4.0</span>
         <span class="opacity-40">&middot;</span>
         <a
           href="https://nikhilsahani.com"

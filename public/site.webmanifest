@@ -1,9 +1,22 @@
 {
-  "name": "LGTM? — AI Pull Request Review Game",
+  "name": "LGTM? — AI Code & Pull Request Review Game",
   "short_name": "LGTM?",
   "description": "Spot subtle bugs in AI-generated TypeScript pull requests before the 5 PM Friday deploy freeze.",
+  "scope": "/lgtm/",
   "start_url": "/lgtm/",
   "display": "standalone",
   "background_color": "#14110f",
-  "theme_color": "#14110f"
+  "theme_color": "#14110f",
+  "icons": [
+    {
+      "src": "./icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png"
+    },
+    {
+      "src": "./icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png"
+    }
+  ]
 }

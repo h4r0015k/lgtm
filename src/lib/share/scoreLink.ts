@@ -33,13 +33,13 @@ export interface SharedScorePayload {
 export function getPublicGameUrl(): string | null {
   const configured = (import.meta.env.VITE_PUBLIC_URL ?? '').trim();
   if (configured.startsWith('https://') || configured.startsWith('http://')) {
-    return configured.replace(/\/+$/, '');
+    return `${configured.replace(/\/+$/, '')}/`;
   }
   if (typeof window !== 'undefined') {
-    const { protocol, hostname, origin } = window.location;
+    const { protocol, hostname, origin, pathname } = window.location;
     if (protocol === 'https:' && hostname !== 'localhost' && hostname !== '127.0.0.1') {
-      const base = (import.meta.env.BASE_URL ?? '/').replace(/\/+$/, '');
-      return `${origin}${base}`.replace(/\/+$/, '');
+      const cleanPath = pathname.replace(/\/+$/, '');
+      return `${origin}${cleanPath}/`;
     }
   }
   return null;
@@ -67,7 +67,7 @@ export function buildScoreShareUrl(data: ShareSummaryData): string {
   const base =
     publicUrl ??
     (typeof window !== 'undefined'
-      ? `${window.location.origin}${(import.meta.env.BASE_URL ?? '/').replace(/\/+$/, '')}`
+      ? `${window.location.origin}${window.location.pathname.replace(/\/+$/, '')}/`
       : '');
   const cleanName = sanitizeReviewerName(data.reviewerName ?? '');
   const nameQuery =
