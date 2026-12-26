@@ -118,6 +118,17 @@ export const TIER_2_PRS: PrScenario[] = [
         '#incidents: Non-admin callers triggered 403 and still ran streamUsersCsv(res), crashing workers with ERR_HTTP_HEADERS_SENT.',
       files: [
         {
+          path: 'src/types/auth.ts',
+          lines: [
+            { num: 4, kind: 'ctx', code: 'export interface AuthedReq {' },
+            { num: 5, kind: 'ctx', code: '  user: {' },
+            { num: 6, kind: 'ctx', code: '    id: string; orgId: string;' },
+            { num: 7, kind: 'add', code: '    isAdmin: boolean;' },
+            { num: 8, kind: 'ctx', code: '  };' },
+            { num: 9, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
           path: 'src/routes/exportUsers.ts',
           lines: [
             { num: 14, kind: 'ctx', code: 'export async function exportUsers(req: AuthedReq, res: Response) {' },
@@ -146,6 +157,17 @@ export const TIER_2_PRS: PrScenario[] = [
       postMortem: 'Returns immediately after sending the 403 response so CSV streaming never runs.',
       fallout: '#release: Held up admin export authorization check.',
       files: [
+        {
+          path: 'src/types/auth.ts',
+          lines: [
+            { num: 4, kind: 'ctx', code: 'export interface AuthedReq {' },
+            { num: 5, kind: 'ctx', code: '  user: {' },
+            { num: 6, kind: 'ctx', code: '    id: string; orgId: string;' },
+            { num: 7, kind: 'add', code: '    isAdmin: boolean;' },
+            { num: 8, kind: 'ctx', code: '  };' },
+            { num: 9, kind: 'ctx', code: '}' },
+          ],
+        },
         {
           path: 'src/routes/exportUsers.ts',
           lines: [
@@ -191,6 +213,15 @@ export const TIER_2_PRS: PrScenario[] = [
             { num: 17, kind: 'ctx', code: '}' },
           ],
         },
+        {
+          path: 'src/types/audit.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface AuditFilter {' },
+            { num: 2, kind: 'ctx', code: '  orgId: string;' },
+            { num: 3, kind: 'add', code: '  actorEmail?: string;' },
+            { num: 4, kind: 'ctx', code: '}' },
+          ],
+        },
       ],
     },
     clean: {
@@ -211,6 +242,15 @@ export const TIER_2_PRS: PrScenario[] = [
             { num: 17, kind: 'ctx', code: '  }' },
             { num: 18, kind: 'add', code: '  return db.query(sql, params);' },
             { num: 19, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
+          path: 'src/types/audit.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface AuditFilter {' },
+            { num: 2, kind: 'ctx', code: '  orgId: string;' },
+            { num: 3, kind: 'add', code: '  actorEmail?: string;' },
+            { num: 4, kind: 'ctx', code: '}' },
           ],
         },
       ],
@@ -244,6 +284,15 @@ export const TIER_2_PRS: PrScenario[] = [
             { num: 16, kind: 'ctx', code: '  }' },
             { num: 17, kind: 'ctx', code: '  return db.query(sql, [orgId]);' },
             { num: 18, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
+          path: 'src/types/audit.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface AuditFilter {' },
+            { num: 2, kind: 'ctx', code: '  orgId: string;' },
+            { num: 3, kind: 'add', code: '  actorEmail?: string;' },
+            { num: 4, kind: 'ctx', code: '}' },
           ],
         },
       ],
@@ -474,6 +523,13 @@ export const TIER_2_PRS: PrScenario[] = [
       fallout: '#incidents: Any malicious site could read authenticated workspace API responses via fetch().',
       files: [
         {
+          path: 'src/config/origins.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: "export const DASHBOARD_ORIGIN = 'https://app.prod-core.io';" },
+            { num: 2, kind: 'add', code: "export const ALLOWED_HEADERS = ['Content-Type', 'Authorization'];" },
+          ],
+        },
+        {
           path: 'src/middleware/cors.ts',
           lines: [
             { num: 7, kind: 'ctx', code: 'export function applyCors(req: Request, res: Response) {' },
@@ -507,6 +563,13 @@ export const TIER_2_PRS: PrScenario[] = [
       fallout: '#release: Held up strict dashboard CORS allowlist fix.',
       files: [
         {
+          path: 'src/config/origins.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: "export const DASHBOARD_ORIGIN = 'https://app.prod-core.io';" },
+            { num: 2, kind: 'add', code: "export const ALLOWED_HEADERS = ['Content-Type', 'Authorization'];" },
+          ],
+        },
+        {
           path: 'src/middleware/cors.ts',
           lines: [
             { num: 3, kind: 'add', code: "const ALLOWED = new Set(['https://app.prod-core.io']);" },
@@ -530,6 +593,13 @@ export const TIER_2_PRS: PrScenario[] = [
         'Substring check `origin.includes("prod-core.io")` matches attacker hosts like https://prod-core.io.evil.com.',
       fallout: '#incidents: Phishing origin prod-core.io.evil.com bypassed CORS check with credentials enabled.',
       files: [
+        {
+          path: 'src/config/origins.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: "export const DASHBOARD_ORIGIN = 'https://app.prod-core.io';" },
+            { num: 2, kind: 'add', code: "export const ALLOWED_HEADERS = ['Content-Type', 'Authorization'];" },
+          ],
+        },
         {
           path: 'src/middleware/cors.ts',
           lines: [
@@ -589,6 +659,17 @@ export const TIER_2_PRS: PrScenario[] = [
             { num: 30, kind: 'add', code: '}' },
           ],
         },
+        {
+          path: 'src/search/types.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface SearchHit {' },
+            { num: 2, kind: 'ctx', code: '  id: string;' },
+            { num: 3, kind: 'ctx', code: '  label: string;' },
+            { num: 4, kind: 'ctx', code: '  score: number;' },
+            { num: 5, kind: 'add', code: '  highlight?: string;' },
+            { num: 6, kind: 'ctx', code: '}' },
+          ],
+        },
       ],
     },
     buggy: {
@@ -616,6 +697,17 @@ export const TIER_2_PRS: PrScenario[] = [
             { num: 19, kind: 'add', code: '}' },
           ],
         },
+        {
+          path: 'src/search/types.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface SearchHit {' },
+            { num: 2, kind: 'ctx', code: '  id: string;' },
+            { num: 3, kind: 'ctx', code: '  label: string;' },
+            { num: 4, kind: 'ctx', code: '  score: number;' },
+            { num: 5, kind: 'add', code: '  highlight?: string;' },
+            { num: 6, kind: 'ctx', code: '}' },
+          ],
+        },
       ],
     },
   },
@@ -634,6 +726,16 @@ export const TIER_2_PRS: PrScenario[] = [
         'Validates positive integer amount & distinct accounts, debits with balance >= $1, and verifies recipient rowCount inside a transaction.',
       fallout: '#release: Blocked critical double-spend patch before weekend traffic.',
       files: [
+        {
+          path: 'src/wallet/errors.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export const WALLET_ERRORS = {' },
+            { num: 2, kind: 'ctx', code: "  invalid: 'invalid_transfer'," },
+            { num: 3, kind: 'ctx', code: "  insufficient: 'insufficient_funds'," },
+            { num: 4, kind: 'add', code: "  recipientMissing: 'recipient_not_found'," },
+            { num: 5, kind: 'ctx', code: '} as const;' },
+          ],
+        },
         {
           path: 'src/wallet/transfer.ts',
           lines: [
@@ -666,6 +768,16 @@ export const TIER_2_PRS: PrScenario[] = [
         'Non-atomic SELECT balance + separate UPDATE queries allow concurrent double-spends and accept negative transfer amounts.',
       fallout: '#incidents: Parallel transfer requests overdrew wallets into negative balances.',
       files: [
+        {
+          path: 'src/wallet/errors.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export const WALLET_ERRORS = {' },
+            { num: 2, kind: 'ctx', code: "  invalid: 'invalid_transfer'," },
+            { num: 3, kind: 'ctx', code: "  insufficient: 'insufficient_funds'," },
+            { num: 4, kind: 'add', code: "  recipientMissing: 'recipient_not_found'," },
+            { num: 5, kind: 'ctx', code: '} as const;' },
+          ],
+        },
         {
           path: 'src/wallet/transfer.ts',
           lines: [

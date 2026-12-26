@@ -35,6 +35,12 @@ export interface RunHistoryEntry {
   points: number;
   confident?: boolean;
   isBoss?: boolean;
+  pr?: ScheduledPr;
+  flagged?: FlaggedLine | null;
+  detail?: string;
+  fallout?: string;
+  round?: 1 | 2;
+  round2Kind?: 'fixed' | 'fake_fix';
 }
 
 export interface ScoreBreakdown {
@@ -195,13 +201,28 @@ export function computeScanWindow(pr: ScheduledPr, activeFileIdx: number): ScanR
       }
     }
 
+    let bestCleanIdx = -1;
+    let bestCleanLineIdx = 0;
+    let bestAddCount = 0;
+    let bestTotalLines = -1;
     for (let i = 0; i < pr.files.length; i++) {
       const addIndices = pr.files[i].lines
         .map((l, idx) => (l.kind === 'add' ? idx : -1))
         .filter((idx) => idx >= 0);
-      if (addIndices.length > 0) {
-        return { fileIdx: i, lineIdx: addIndices[Math.floor(addIndices.length / 2)] };
+      const total = pr.files[i].lines.length;
+      if (
+        addIndices.length > 0 &&
+        (addIndices.length > bestAddCount ||
+          (addIndices.length === bestAddCount && total > bestTotalLines))
+      ) {
+        bestCleanIdx = i;
+        bestCleanLineIdx = addIndices[Math.floor(addIndices.length / 2)];
+        bestAddCount = addIndices.length;
+        bestTotalLines = total;
       }
+    }
+    if (bestCleanIdx !== -1) {
+      return { fileIdx: bestCleanIdx, lineIdx: bestCleanLineIdx };
     }
 
     const fallbackFile = pr.files[activeFileIdx] ? activeFileIdx : 0;

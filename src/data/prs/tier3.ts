@@ -31,6 +31,17 @@ export const TIER_3_PRS: PrScenario[] = [
             { num: 8, kind: 'ctx', code: '}' },
           ],
         },
+        {
+          path: 'src/auth/claims.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface TokenClaims {' },
+            { num: 2, kind: 'ctx', code: '  sub: string;' },
+            { num: 3, kind: 'ctx', code: '  orgId: string;' },
+            { num: 4, kind: 'ctx', code: '  role: string;' },
+            { num: 5, kind: 'add', code: '  exp?: number;' },
+            { num: 6, kind: 'ctx', code: '}' },
+          ],
+        },
       ],
     },
     clean: {
@@ -48,6 +59,17 @@ export const TIER_3_PRS: PrScenario[] = [
             { num: 7, kind: 'ctx', code: '  const key = new TextEncoder().encode(secret);' },
             { num: 8, kind: 'ctx', code: "  return new SignJWT(payload).setProtectedHeader({ alg: 'HS256' }).sign(key);" },
             { num: 9, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
+          path: 'src/auth/claims.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface TokenClaims {' },
+            { num: 2, kind: 'ctx', code: '  sub: string;' },
+            { num: 3, kind: 'ctx', code: '  orgId: string;' },
+            { num: 4, kind: 'ctx', code: '  role: string;' },
+            { num: 5, kind: 'add', code: '  exp?: number;' },
+            { num: 6, kind: 'ctx', code: '}' },
           ],
         },
       ],
@@ -127,6 +149,16 @@ export const TIER_3_PRS: PrScenario[] = [
       fallout: '#incidents: Logged-in users could enumerate sequential invoice IDs across any org.',
       files: [
         {
+          path: 'src/types/invoice.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface InvoiceRecord {' },
+            { num: 2, kind: 'ctx', code: '  id: string;' },
+            { num: 3, kind: 'ctx', code: '  orgId: string;' },
+            { num: 4, kind: 'add', code: '  pdfPath: string;' },
+            { num: 5, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
           path: 'src/routes/invoices.ts',
           lines: [
             { num: 15, kind: 'ctx', code: 'export async function getInvoicePdf(req: AuthedReq, res: Response) {' },
@@ -156,6 +188,16 @@ export const TIER_3_PRS: PrScenario[] = [
       fallout: '#release: Held up tenant-scoped invoice PDF download endpoint.',
       files: [
         {
+          path: 'src/types/invoice.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface InvoiceRecord {' },
+            { num: 2, kind: 'ctx', code: '  id: string;' },
+            { num: 3, kind: 'ctx', code: '  orgId: string;' },
+            { num: 4, kind: 'add', code: '  pdfPath: string;' },
+            { num: 5, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
           path: 'src/routes/invoices.ts',
           lines: [
             { num: 15, kind: 'ctx', code: 'export async function getInvoicePdf(req: AuthedReq, res: Response) {' },
@@ -177,6 +219,16 @@ export const TIER_3_PRS: PrScenario[] = [
         'Checks req.query.orgId against req.user.orgId instead of invoice.orgId — passing your own ?orgId still downloads any foreign invoice.',
       fallout: '#incidents: Adding ?orgId=myOrg leaked every other tenant PDF by sequential ID.',
       files: [
+        {
+          path: 'src/types/invoice.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface InvoiceRecord {' },
+            { num: 2, kind: 'ctx', code: '  id: string;' },
+            { num: 3, kind: 'ctx', code: '  orgId: string;' },
+            { num: 4, kind: 'add', code: '  pdfPath: string;' },
+            { num: 5, kind: 'ctx', code: '}' },
+          ],
+        },
         {
           path: 'src/routes/invoices.ts',
           lines: [
@@ -353,6 +405,15 @@ export const TIER_3_PRS: PrScenario[] = [
       fallout: '#incidents: One free-tier user fired 40 parallel runs and drained $600 of GPU quota.',
       files: [
         {
+          path: 'src/billing/creditPlans.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export const JOB_CREDIT_COST = {' },
+            { num: 2, kind: 'ctx', code: '  standard: 1,' },
+            { num: 3, kind: 'add', code: '  priority: 3,' },
+            { num: 4, kind: 'ctx', code: '} as const;' },
+          ],
+        },
+        {
           path: 'src/billing/credits.ts',
           lines: [
             { num: 9, kind: 'ctx', code: 'export async function consumeCredits(orgId: string, cost: number) {' },
@@ -387,6 +448,15 @@ export const TIER_3_PRS: PrScenario[] = [
         'Uses an atomic conditional DB deduction so concurrent AI jobs cannot spend the same balance twice.',
       fallout: '#release: Held up atomic credit deduction fix while free-tier traffic climbed.',
       files: [
+        {
+          path: 'src/billing/creditPlans.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export const JOB_CREDIT_COST = {' },
+            { num: 2, kind: 'ctx', code: '  standard: 1,' },
+            { num: 3, kind: 'add', code: '  priority: 3,' },
+            { num: 4, kind: 'ctx', code: '} as const;' },
+          ],
+        },
         {
           path: 'src/billing/credits.ts',
           lines: [
@@ -445,6 +515,15 @@ export const TIER_3_PRS: PrScenario[] = [
             { num: 12, kind: 'ctx', code: '}' },
           ],
         },
+        {
+          path: 'src/flags/types.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface Flags {' },
+            { num: 2, kind: 'ctx', code: '  billingV2: boolean;' },
+            { num: 3, kind: 'add', code: '  auditExport: boolean;' },
+            { num: 4, kind: 'ctx', code: '}' },
+          ],
+        },
       ],
     },
     clean: {
@@ -465,6 +544,15 @@ export const TIER_3_PRS: PrScenario[] = [
             { num: 10, kind: 'add', code: '  }' },
             { num: 11, kind: 'ctx', code: '  return req;' },
             { num: 12, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
+          path: 'src/flags/types.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface Flags {' },
+            { num: 2, kind: 'ctx', code: '  billingV2: boolean;' },
+            { num: 3, kind: 'add', code: '  auditExport: boolean;' },
+            { num: 4, kind: 'ctx', code: '}' },
           ],
         },
       ],
@@ -502,6 +590,15 @@ export const TIER_3_PRS: PrScenario[] = [
             { num: 13, kind: 'ctx', code: '  }' },
             { num: 14, kind: 'ctx', code: '  return req;' },
             { num: 15, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
+          path: 'src/flags/types.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export interface Flags {' },
+            { num: 2, kind: 'ctx', code: '  billingV2: boolean;' },
+            { num: 3, kind: 'add', code: '  auditExport: boolean;' },
+            { num: 4, kind: 'ctx', code: '}' },
           ],
         },
       ],
@@ -689,6 +786,15 @@ export const TIER_3_PRS: PrScenario[] = [
       fallout: '#release: Blocked webhook signature hardening fix right before deploy.',
       files: [
         {
+          path: 'src/webhooks/headers.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export function extractSigHeader(h: Headers): string {' },
+            { num: 2, kind: 'del', code: "  return h.get('x-signature') ?? '';" },
+            { num: 2, kind: 'add', code: "  return (h.get('x-signature') ?? '').trim();" },
+            { num: 3, kind: 'ctx', code: '}' },
+          ],
+        },
+        {
           path: 'src/webhooks/verifyHmac.ts',
           lines: [
             { num: 4, kind: 'ctx', code: 'export function verifyWebhookSig(' },
@@ -713,6 +819,15 @@ export const TIER_3_PRS: PrScenario[] = [
         'Compares HMAC hex digests with === (early-exit timing side-channel) instead of crypto.timingSafeEqual.',
       fallout: '#incidents: Security audit flagged non-constant-time webhook signature verification.',
       files: [
+        {
+          path: 'src/webhooks/headers.ts',
+          lines: [
+            { num: 1, kind: 'ctx', code: 'export function extractSigHeader(h: Headers): string {' },
+            { num: 2, kind: 'del', code: "  return h.get('x-signature') ?? '';" },
+            { num: 2, kind: 'add', code: "  return (h.get('x-signature') ?? '').trim();" },
+            { num: 3, kind: 'ctx', code: '}' },
+          ],
+        },
         {
           path: 'src/webhooks/verifyHmac.ts',
           lines: [
