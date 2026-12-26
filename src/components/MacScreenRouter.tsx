@@ -1,7 +1,7 @@
 import { Show } from 'solid-js';
 import type { DeskTrophies } from '../lib/careerProfile';
 import type { SharedScorePayload } from '../lib/share/scoreLink';
-import type { CameraMode, GameMode, SetupId } from '../types/setup';
+import type { CameraMode, GameMode, LanguageId, SetupId } from '../types/setup';
 import { MacIdleScreen } from './MacIdleScreen';
 import { MacLoginScreen } from './MacLoginScreen';
 import { ReviewWorkbench } from './review/ReviewWorkbench';
@@ -11,6 +11,7 @@ export interface MacScreenRouterProps {
   cameraMode: CameraMode;
   screenAwake: boolean;
   setup: SetupId;
+  language: LanguageId;
   gameMode: GameMode;
   reviewerName: string;
   resolvedReviewerName: string;
@@ -19,7 +20,7 @@ export interface MacScreenRouterProps {
   onUnlock: (rawName: string) => void;
   onBackToDesk: () => void;
   onTypeKey: () => void;
-  onPlaySharedChallenge: (mode: GameMode) => void;
+  onPlaySharedChallenge: (mode: GameMode, language?: LanguageId) => void;
   onExitSharedScore: () => void;
   onAlertStateChange: (alert: boolean) => void;
   onBossModeChange: (boss: boolean) => void;
@@ -40,6 +41,7 @@ export function MacScreenRouter(props: MacScreenRouterProps) {
             fallback={
               <MacLoginScreen
                 setup={props.setup}
+                language={props.language}
                 gameMode={props.gameMode}
                 initialName={props.reviewerName}
                 onUnlock={(name) => props.onUnlock(name)}
@@ -50,6 +52,7 @@ export function MacScreenRouter(props: MacScreenRouterProps) {
           >
             <ReviewWorkbench
               setup={props.setup}
+              language={props.language}
               gameMode={props.gameMode}
               reviewerName={props.resolvedReviewerName}
               onBackToDesk={() => props.onBackToDesk()}
@@ -64,7 +67,7 @@ export function MacScreenRouter(props: MacScreenRouterProps) {
           <SharedScorecardView
             setup={props.setup}
             shared={shared()}
-            onPlayChallenge={(mode) => props.onPlaySharedChallenge(mode)}
+            onPlayChallenge={(mode, lang) => props.onPlaySharedChallenge(mode, lang)}
             onBackToDesk={() => props.onExitSharedScore()}
           />
         )}

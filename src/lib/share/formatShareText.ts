@@ -1,3 +1,4 @@
+import { getLanguageMeta } from '../../types/setup';
 import { formatDuration, type RunHistoryEntry } from '../reviewEngine';
 import {
   buildScoreShareUrl,
@@ -19,7 +20,9 @@ function buildResultStrip(history: RunHistoryEntry[]): string {
 
 export function buildShareText(data: ShareSummaryData): string {
   const accuracy = data.reviewed > 0 ? Math.round((data.correct / data.reviewed) * 100) : 0;
-  const modeLabel = data.gameMode === 'release' ? 'Release Week (TS)' : 'Endless Shift (TS)';
+  const langShort = getLanguageMeta(data.language).short;
+  const modeLabel =
+    data.gameMode === 'release' ? `Release Week (${langShort})` : `Endless Shift (${langShort})`;
   const hasCustomName = Boolean(
     data.reviewerName && data.reviewerName.trim().toLowerCase() !== 'dev',
   );

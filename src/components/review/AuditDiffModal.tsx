@@ -124,6 +124,7 @@ export function AuditDiffModal(props: AuditDiffModalProps) {
               <div class="flex min-h-0 flex-1 flex-col p-3 sm:p-4">
                 <DiffViewer
                   prId={`${pr().id}-audit-${props.selectedIndex}`}
+                  language={pr().language}
                   files={pr().files}
                   activeFileIdx={activeFileIdx()}
                   focusedLineIdx={null}

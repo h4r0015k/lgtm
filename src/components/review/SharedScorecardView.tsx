@@ -2,7 +2,7 @@ import { onCleanup, onMount } from 'solid-js';
 import { computeGrade, formatDuration } from '../../lib/reviewEngine';
 import type { SharedScorePayload } from '../../lib/share/scoreLink';
 import { DESK_THEMES } from '../../three/deskThemes';
-import type { GameMode, SetupId } from '../../types/setup';
+import { getLanguageMeta, type GameMode, type LanguageId, type SetupId } from '../../types/setup';
 import { DeskBackButton } from './DeskBackButton';
 import { ProdStrikeDots } from './ProdStrikeDots';
 import { RunDiffStrip } from './RunDiffStrip';
@@ -11,7 +11,7 @@ export interface SharedScorecardViewProps {
   setup: SetupId;
   shared: SharedScorePayload;
   compact?: boolean;
-  onPlayChallenge: (mode: GameMode) => void;
+  onPlayChallenge: (mode: GameMode, language?: LanguageId) => void;
   onBackToDesk: () => void;
 }
 
@@ -35,7 +35,7 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
         props.onBackToDesk();
       } else if (e.key === 'Enter') {
         e.preventDefault();
-        props.onPlayChallenge(props.shared.gameMode);
+        props.onPlayChallenge(props.shared.gameMode, props.shared.language);
       }
     };
     window.addEventListener('keydown', onKeyDown);
@@ -61,7 +61,7 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
             Shared Challenge
           </span>
           <span class="rounded border border-white/12 bg-black/35 px-2 py-0.5 text-[12px] text-[#aba59a]">
-            TS
+            {getLanguageMeta(props.shared.language).short}
           </span>
         </div>
 
@@ -177,7 +177,7 @@ export function SharedScorecardView(props: SharedScorecardViewProps) {
           <div class={`mt-6 flex gap-3 ${props.compact ? 'flex-col' : ''}`}>
             <button
               type="button"
-              onClick={() => props.onPlayChallenge(props.shared.gameMode)}
+              onClick={() => props.onPlayChallenge(props.shared.gameMode, props.shared.language)}
               class="flex-1 cursor-pointer rounded py-3 text-[16px] font-semibold text-white transition hover:brightness-110"
               style={{ 'background-color': accent() }}
             >

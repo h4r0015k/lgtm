@@ -1,9 +1,10 @@
-import type { GameMode } from '../../types/setup';
+import type { GameMode, LanguageId } from '../../types/setup';
 import type { RunHistoryEntry } from '../reviewEngine';
 import { DEFAULT_REVIEWER_NAME, sanitizeReviewerName } from '../reviewerProfile';
 
 export interface ShareSummaryData {
   reviewerName: string;
+  language: LanguageId;
   gameMode: GameMode;
   gradeLetter: string;
   gradeTitle: string;
@@ -20,6 +21,7 @@ export interface ShareSummaryData {
 
 export interface SharedScorePayload {
   reviewerName?: string;
+  language: LanguageId;
   gameMode: GameMode;
   score: number;
   correct: number;
@@ -62,6 +64,18 @@ function encodeScoreParam(data: ShareSummaryData): string {
   return `${modeChar}.${score}.${correct}.${reviewed}.${bugsCaught}.${strikesLeft}.${totalElapsedSec}.${bits}`;
 }
 
+function encodeLanguageParam(language: LanguageId): string | null {
+  if (language === 'go') return 'go';
+  if (language === 'python') return 'py';
+  return null;
+}
+
+function decodeLanguageParam(raw: string | null): LanguageId {
+  if (raw === 'go') return 'go';
+  if (raw === 'py' || raw === 'python') return 'python';
+  return 'ts';
+}
+
 export function buildScoreShareUrl(data: ShareSummaryData): string {
   const publicUrl = getPublicGameUrl();
   const base =
@@ -69,12 +83,14 @@ export function buildScoreShareUrl(data: ShareSummaryData): string {
     (typeof window !== 'undefined'
       ? `${window.location.origin}${window.location.pathname.replace(/\/+$/, '')}/`
       : '');
+  const langToken = encodeLanguageParam(data.language);
+  const langQuery = langToken ? `&l=${langToken}` : '';
   const cleanName = sanitizeReviewerName(data.reviewerName ?? '');
   const nameQuery =
     cleanName && cleanName.toLowerCase() !== DEFAULT_REVIEWER_NAME
       ? `&n=${encodeURIComponent(cleanName)}`
       : '';
-  return `${base}?r=${encodeScoreParam(data)}${nameQuery}`;
+  return `${base}?r=${encodeScoreParam(data)}${langQuery}${nameQuery}`;
 }
 
 const SCORE_PARAM_RE = /^[re]\.\d+\.\d+\.\d+\.\d+\.[0-3]\.\d+\.[01]{0,24}$/;
@@ -116,9 +132,11 @@ export function decodeScoreFromSearch(search: string): SharedScorePayload | null
 
   const rawName = params.get('n');
   const reviewerName = rawName ? sanitizeReviewerName(rawName) : '';
+  const language = decodeLanguageParam(params.get('l'));
 
   return {
     reviewerName: reviewerName || undefined,
+    language,
     gameMode: modeChar === 'r' ? 'release' : 'endless',
     score,
     correct,
@@ -133,8 +151,9 @@ export function decodeScoreFromSearch(search: string): SharedScorePayload | null
 export function clearScoreQueryParam(): void {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
-  if (!url.searchParams.has('r') && !url.searchParams.has('n')) return;
+  if (!url.searchParams.has('r') && !url.searchParams.has('n') && !url.searchParams.has('l')) return;
   url.searchParams.delete('r');
   url.searchParams.delete('n');
+  url.searchParams.delete('l');
   window.history.replaceState(null, '', `${url.pathname}${url.search}${url.hash}`);
 }

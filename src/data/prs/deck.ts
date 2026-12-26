@@ -1,3 +1,10 @@
+import type { LanguageId } from '../../types/setup';
+import { GO_TIER_1_PRS } from './go/tier1';
+import { GO_TIER_2_PRS } from './go/tier2';
+import { GO_TIER_3_PRS } from './go/tier3';
+import { PY_TIER_1_PRS } from './py/tier1';
+import { PY_TIER_2_PRS } from './py/tier2';
+import { PY_TIER_3_PRS } from './py/tier3';
 import { TIER_1_PRS } from './tier1';
 import { TIER_2_PRS } from './tier2';
 import { TIER_3_PRS } from './tier3';
@@ -5,15 +12,55 @@ import type { PrScenario, PullRequest, ScheduledPr } from './types';
 
 export type VariantKey = 'buggy' | 'clean' | 'fakeFix';
 
+interface LanguagePool {
+  tier1: PrScenario[];
+  tier2: PrScenario[];
+  tier3: PrScenario[];
+  all: PrScenario[];
+}
+
+export const SCENARIOS_BY_LANGUAGE: Record<LanguageId, LanguagePool> = {
+  ts: {
+    tier1: TIER_1_PRS,
+    tier2: TIER_2_PRS,
+    tier3: TIER_3_PRS,
+    all: [...TIER_1_PRS, ...TIER_2_PRS, ...TIER_3_PRS],
+  },
+  go: {
+    tier1: GO_TIER_1_PRS,
+    tier2: GO_TIER_2_PRS,
+    tier3: GO_TIER_3_PRS,
+    all: [...GO_TIER_1_PRS, ...GO_TIER_2_PRS, ...GO_TIER_3_PRS],
+  },
+  python: {
+    tier1: PY_TIER_1_PRS,
+    tier2: PY_TIER_2_PRS,
+    tier3: PY_TIER_3_PRS,
+    all: [...PY_TIER_1_PRS, ...PY_TIER_2_PRS, ...PY_TIER_3_PRS],
+  },
+};
+
 export const ALL_SCENARIOS: PrScenario[] = [
-  ...TIER_1_PRS,
-  ...TIER_2_PRS,
-  ...TIER_3_PRS,
+  ...SCENARIOS_BY_LANGUAGE.ts.all,
+  ...SCENARIOS_BY_LANGUAGE.go.all,
+  ...SCENARIOS_BY_LANGUAGE.python.all,
 ];
 
-const SCENARIO_BY_ID = new Map<string, PrScenario>(ALL_SCENARIOS.map((s) => [s.id, s]));
+export function getScenariosForLanguage(language: LanguageId = 'ts'): PrScenario[] {
+  return (SCENARIOS_BY_LANGUAGE[language] ?? SCENARIOS_BY_LANGUAGE.ts).all;
+}
 
-export function materializeScenario(scenario: PrScenario, key: VariantKey): PullRequest {
+const SCENARIO_BY_ID = new Map<string, { scenario: PrScenario; language: LanguageId }>(
+  (['ts', 'go', 'python'] as const).flatMap((lang) =>
+    SCENARIOS_BY_LANGUAGE[lang].all.map((scenario) => [scenario.id, { scenario, language: lang }] as const),
+  ),
+);
+
+export function materializeScenario(
+  scenario: PrScenario,
+  key: VariantKey,
+  language: LanguageId = 'ts',
+): PullRequest {
   const variant =
     key === 'fakeFix' && scenario.fakeFix
       ? scenario.fakeFix
@@ -24,6 +71,7 @@ export function materializeScenario(scenario: PrScenario, key: VariantKey): Pull
   return {
     id: `${scenario.id}:${key}`,
     scenarioId: scenario.id,
+    language,
     tier: scenario.tier,
     title: variant.title ?? scenario.title,
     author: scenario.author,
@@ -62,12 +110,13 @@ function drawScenarios(pool: PrScenario[], used: Set<string>, count: number): Pr
 const BUGGY_COUNT_CHOICES = [2, 3, 3, 4, 4, 5] as const;
 const RELEASE_DAYS = [1, 2, 3, 4, 5, 5] as const;
 
-export function buildReleaseWeekDeck(): ScheduledPr[] {
+export function buildReleaseWeekDeck(language: LanguageId = 'ts'): ScheduledPr[] {
+  const pool = SCENARIOS_BY_LANGUAGE[language] ?? SCENARIOS_BY_LANGUAGE.ts;
   const used = new Set<string>();
   const picked = [
-    ...drawScenarios(TIER_1_PRS, used, 2),
-    ...drawScenarios(TIER_2_PRS, used, 2),
-    ...drawScenarios(TIER_3_PRS, used, 2),
+    ...drawScenarios(pool.tier1, used, 2),
+    ...drawScenarios(pool.tier2, used, 2),
+    ...drawScenarios(pool.tier3, used, 2),
   ];
 
   const buggyCount =
@@ -78,7 +127,7 @@ export function buildReleaseWeekDeck(): ScheduledPr[] {
   return picked.map((scenario, idx) => {
     const key: VariantKey = buggySlots.has(idx) ? 'buggy' : 'clean';
     return {
-      ...materializeScenario(scenario, key),
+      ...materializeScenario(scenario, key, language),
       day: RELEASE_DAYS[idx] ?? 5,
       prNumber: 41 + idx,
       round: 1,
@@ -86,15 +135,19 @@ export function buildReleaseWeekDeck(): ScheduledPr[] {
   });
 }
 
-export function buildEndlessDeck(lastScenarioId?: string, startNumber = 41): ScheduledPr[] {
-  const deck = shuffle(ALL_SCENARIOS);
+export function buildEndlessDeck(
+  language: LanguageId = 'ts',
+  lastScenarioId?: string,
+  startNumber = 41,
+): ScheduledPr[] {
+  const deck = shuffle(getScenariosForLanguage(language));
   if (lastScenarioId && deck.length > 1 && deck[0].id === lastScenarioId) {
     [deck[0], deck[1]] = [deck[1], deck[0]];
   }
   return deck.map((scenario, idx) => {
     const key: VariantKey = Math.random() < 0.65 ? 'buggy' : 'clean';
     return {
-      ...materializeScenario(scenario, key),
+      ...materializeScenario(scenario, key, language),
       day: 0,
       prNumber: startNumber + idx,
       round: 1,
@@ -120,14 +173,15 @@ function randomCommitHash(): string {
 }
 
 export function buildFollowUpPr(original: ScheduledPr, day: number): ScheduledPr | null {
-  const scenario = SCENARIO_BY_ID.get(original.scenarioId);
-  if (!scenario) return null;
+  const entry = SCENARIO_BY_ID.get(original.scenarioId);
+  if (!entry) return null;
 
+  const { scenario, language } = entry;
   const hasFakeFix = Boolean(scenario.fakeFix);
   const round2Kind: 'fixed' | 'fake_fix' =
     hasFakeFix && Math.random() < 0.5 ? 'fake_fix' : 'fixed';
   const variantKey: VariantKey = round2Kind === 'fake_fix' ? 'fakeFix' : 'clean';
-  const base = materializeScenario(scenario, variantKey);
+  const base = materializeScenario(scenario, variantKey, language);
   const notes = FOLLOW_UP_NOTES[round2Kind];
   const note = notes[Math.floor(Math.random() * notes.length)];
 

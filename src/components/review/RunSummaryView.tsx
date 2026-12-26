@@ -6,13 +6,14 @@ import {
 } from '../../lib/careerProfile';
 import { computeGrade, formatDuration, type RunHistoryEntry } from '../../lib/reviewEngine';
 import type { ShareSummaryData } from '../../lib/share/formatShareText';
-import type { GameMode } from '../../types/setup';
+import { getLanguageMeta, type GameMode, type LanguageId } from '../../types/setup';
 import { AuditDiffModal } from './AuditDiffModal';
 import { RunDiffStrip } from './RunDiffStrip';
 import { ShareBar } from './ShareBar';
 
 export interface RunSummaryViewProps {
   reviewerName: string;
+  language: LanguageId;
   gameMode: GameMode;
   reviewed: number;
   correct: number;
@@ -45,6 +46,7 @@ export function RunSummaryView(props: RunSummaryViewProps) {
   const isNewBest = () => props.score > 0 && props.score >= props.bestScore;
   const shareData = (): ShareSummaryData => ({
     reviewerName: props.reviewerName,
+    language: props.language,
     gameMode: props.gameMode,
     gradeLetter: grade().letter,
     gradeTitle: grade().title,
@@ -82,8 +84,8 @@ export function RunSummaryView(props: RunSummaryViewProps) {
             <div class="flex items-center justify-between">
               <span class="text-[12px] uppercase tracking-[0.16em] text-[#9b958a]">
                 {props.gameMode === 'release'
-                  ? `Release Sign-Off · ${props.reviewerName}`
-                  : `Endless Shift · ${props.reviewerName}`}
+                  ? `Release Sign-Off · ${getLanguageMeta(props.language).short} · ${props.reviewerName}`
+                  : `Endless Shift · ${getLanguageMeta(props.language).short} · ${props.reviewerName}`}
               </span>
               <span
                 class={`-rotate-3 rounded border px-2 py-0.5 text-[11px] font-semibold tracking-[0.16em] uppercase ${

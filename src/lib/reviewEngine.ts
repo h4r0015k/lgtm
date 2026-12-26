@@ -1,7 +1,12 @@
 import type { PrTier, ScheduledPr } from '../data/prs/types';
+import type { LanguageId } from '../types/setup';
 
 const BEST_ENDLESS_KEY = 'lgtm:bestEndless';
 const BEST_RELEASE_SCORE_KEY = 'lgtm:bestReleaseScore';
+
+function scopedKey(baseKey: string, language: LanguageId = 'ts'): string {
+  return language === 'ts' ? baseKey : `${baseKey}:${language}`;
+}
 
 export interface FlaggedLine {
   fileIdx: number;
@@ -362,24 +367,24 @@ export function computeGrade(
   };
 }
 
-export function readBestEndless(): number {
-  const raw = Number(localStorage.getItem(BEST_ENDLESS_KEY));
+export function readBestEndless(language: LanguageId = 'ts'): number {
+  const raw = Number(localStorage.getItem(scopedKey(BEST_ENDLESS_KEY, language)));
   return Number.isFinite(raw) && raw > 0 ? raw : 0;
 }
 
-export function saveBestEndless(score: number): number {
-  const best = Math.max(score, readBestEndless());
-  localStorage.setItem(BEST_ENDLESS_KEY, String(best));
+export function saveBestEndless(score: number, language: LanguageId = 'ts'): number {
+  const best = Math.max(score, readBestEndless(language));
+  localStorage.setItem(scopedKey(BEST_ENDLESS_KEY, language), String(best));
   return best;
 }
 
-export function readBestReleaseScore(): number {
-  const raw = Number(localStorage.getItem(BEST_RELEASE_SCORE_KEY));
+export function readBestReleaseScore(language: LanguageId = 'ts'): number {
+  const raw = Number(localStorage.getItem(scopedKey(BEST_RELEASE_SCORE_KEY, language)));
   return Number.isFinite(raw) && raw > 0 ? raw : 0;
 }
 
-export function saveBestReleaseScore(score: number): number {
-  const best = Math.max(score, readBestReleaseScore());
-  localStorage.setItem(BEST_RELEASE_SCORE_KEY, String(best));
+export function saveBestReleaseScore(score: number, language: LanguageId = 'ts'): number {
+  const best = Math.max(score, readBestReleaseScore(language));
+  localStorage.setItem(scopedKey(BEST_RELEASE_SCORE_KEY, language), String(best));
   return best;
 }

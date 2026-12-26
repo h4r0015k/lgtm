@@ -1,7 +1,8 @@
 import { For, Show } from 'solid-js';
 import type { PrFileDiff } from '../../data/prs/types';
 import type { FlaggedLine, ScanResult } from '../../lib/reviewEngine';
-import { tokenizeTsLine, type TokenKind } from '../../lib/syntaxHighlight';
+import { tokenizeCodeLine, type TokenKind } from '../../lib/syntaxHighlight';
+import type { LanguageId } from '../../types/setup';
 
 export type StampBadge = 'LGTM' | 'BLOCKED' | 'PROD DOWN' | 'FALSE BLOCK';
 
@@ -14,6 +15,7 @@ export interface ScorePop {
 
 export interface DiffViewerProps {
   prId: string;
+  language?: LanguageId;
   files: PrFileDiff[];
   activeFileIdx: number;
   focusedLineIdx: number | null;
@@ -177,7 +179,7 @@ export function DiffViewer(props: DiffViewerProps) {
                   const isFocused = () => !props.locked && props.focusedLineIdx === lineIdx();
                   const isRevealedBug = () => props.revealBugs && Boolean(line.isBugLine);
                   const isSuspect = () => !isRevealedBug() && isScanSuspectLine(lineIdx());
-                  const tokens = () => tokenizeTsLine(line.code);
+                  const tokens = () => tokenizeCodeLine(line.code, props.language ?? 'ts');
 
                   return (
                     <button

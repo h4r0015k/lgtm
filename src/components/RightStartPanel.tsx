@@ -68,6 +68,7 @@ export function RightStartPanel(props: RightStartPanelProps) {
             return (
               <button
                 type="button"
+                aria-pressed={selected()}
                 disabled={lang.disabled}
                 onMouseEnter={() => {
                   if (!lang.disabled) props.onHoverAction();

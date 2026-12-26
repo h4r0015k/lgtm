@@ -43,7 +43,7 @@ import {
   type ScoreBreakdown,
 } from '../../lib/reviewEngine';
 import { DESK_THEMES } from '../../three/deskThemes';
-import type { GameMode, SetupId } from '../../types/setup';
+import type { GameMode, LanguageId, SetupId } from '../../types/setup';
 import { BossDiffBanner } from './BossDiffBanner';
 import { DiffViewer, type ScorePop, type StampBadge } from './DiffViewer';
 import { ExitConfirmModal } from './ExitConfirmModal';
@@ -57,6 +57,7 @@ const MAX_SCAN_CHARGES = 2;
 
 export interface ReviewWorkbenchProps {
   setup: SetupId;
+  language: LanguageId;
   gameMode: GameMode;
   reviewerName: string;
   compact?: boolean;
@@ -68,7 +69,9 @@ export interface ReviewWorkbenchProps {
 
 export function ReviewWorkbench(props: ReviewWorkbenchProps) {
   const initialDeck = (): ScheduledPr[] =>
-    props.gameMode === 'release' ? buildReleaseWeekDeck() : buildEndlessDeck();
+    props.gameMode === 'release'
+      ? buildReleaseWeekDeck(props.language)
+      : buildEndlessDeck(props.language);
 
   const [deck, setDeck] = createSignal<ScheduledPr[]>(initialDeck());
   const [index, setIndex] = createSignal(0);
@@ -94,7 +97,9 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
   const [bossSlain, setBossSlain] = createSignal(false);
   const [history, setHistory] = createSignal<RunHistoryEntry[]>([]);
   const [bestScore, setBestScore] = createSignal(
-    props.gameMode === 'release' ? readBestReleaseScore() : readBestEndless(),
+    props.gameMode === 'release'
+      ? readBestReleaseScore(props.language)
+      : readBestEndless(props.language),
   );
   const [confirmExit, setConfirmExit] = createSignal(false);
   const [auditModalOpen, setAuditModalOpen] = createSignal(false);
@@ -358,8 +363,11 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       const nextCorrect = correct() + 1;
       setCorrect(nextCorrect);
       if (pr.verdict === 'reject') setBugsCaught((b) => b + 1);
-      if (props.gameMode === 'release') setBestScore(saveBestReleaseScore(nextScore));
-      else setBestScore(saveBestEndless(nextCorrect));
+      if (props.gameMode === 'release') {
+        setBestScore(saveBestReleaseScore(nextScore, props.language));
+      } else {
+        setBestScore(saveBestEndless(nextCorrect, props.language));
+      }
 
       setHistory((prev) => [
         ...prev,
@@ -489,7 +497,11 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
     if (nextIdx >= deck().length) {
       if (props.gameMode === 'endless') {
         const last = deck()[deck().length - 1];
-        const fresh = buildEndlessDeck(last?.scenarioId, (last?.prNumber ?? 40) + 1);
+        const fresh = buildEndlessDeck(
+          props.language,
+          last?.scenarioId,
+          (last?.prNumber ?? 40) + 1,
+        );
         setDeck(fresh);
         setIndex(0);
         setActiveFileIdx(0);
@@ -618,6 +630,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
       </Show>
 
       <ReviewTopBar
+        language={props.language}
         gameMode={props.gameMode}
         finished={finished()}
         paused={Boolean(result()) || confirmExit()}
@@ -642,6 +655,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
         fallback={
           <RunSummaryView
             reviewerName={props.reviewerName}
+            language={props.language}
             gameMode={props.gameMode}
             reviewed={reviewed()}
             correct={correct()}
@@ -697,6 +711,7 @@ export function ReviewWorkbench(props: ReviewWorkbenchProps) {
             </Show>
             <DiffViewer
               prId={currentPr().id}
+              language={currentPr().language}
               files={currentPr().files}
               activeFileIdx={activeFileIdx()}
               focusedLineIdx={focusedLineIdx()}

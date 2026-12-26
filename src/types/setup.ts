@@ -27,6 +27,10 @@ export const SETUPS: SetupMeta[] = [
 
 export const LANGUAGES: LanguageOption[] = [
   { id: 'ts', label: 'TypeScript', short: 'TS' },
-  { id: 'go', label: 'Go', short: 'GO', disabled: true },
-  { id: 'python', label: 'Python', short: 'PY', disabled: true },
+  { id: 'go', label: 'Go', short: 'GO' },
+  { id: 'python', label: 'Python', short: 'PY' },
 ];
+
+export function getLanguageMeta(id: LanguageId): LanguageOption {
+  return LANGUAGES.find((item) => item.id === id) ?? LANGUAGES[0];
+}

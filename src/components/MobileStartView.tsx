@@ -79,6 +79,7 @@ export function MobileStartView(props: MobileStartViewProps) {
                 return (
                   <button
                     type="button"
+                    aria-pressed={selected()}
                     disabled={lang.disabled}
                     onClick={() => {
                       if (!lang.disabled) props.onSelectLanguage(lang.id);
@@ -133,7 +134,7 @@ export function MobileStartView(props: MobileStartViewProps) {
         </div>
 
         <div class="flex shrink-0 items-center gap-1 whitespace-nowrap text-[#ded8cd]/70">
-          <span class="opacity-70">v0.4.0</span>
+          <span class="opacity-70">v0.5.0</span>
           <span class="opacity-40">&middot;</span>
           <a
             href="https://nikhilsahani.com"

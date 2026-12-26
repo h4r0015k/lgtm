@@ -1,3 +1,4 @@
+import { getLanguageMeta } from '../../types/setup';
 import { formatDuration } from '../reviewEngine';
 import { getPublicGameUrl, type ShareSummaryData } from './formatShareText';
 
@@ -79,7 +80,11 @@ async function renderScorecardCanvas(data: ShareSummaryData): Promise<HTMLCanvas
   ctx.fillStyle = '#faf5ec';
   ctx.fillText('LGTM?', 86, 98);
 
-  const leftTag = data.gameMode === 'release' ? 'prod-core · release-week · ts' : 'prod-core · endless-shift · ts';
+  const langSlug = getLanguageMeta(data.language).short.toLowerCase();
+  const leftTag =
+    data.gameMode === 'release'
+      ? `prod-core · release-week · ${langSlug}`
+      : `prod-core · endless-shift · ${langSlug}`;
   ctx.font = '500 17px "IBM Plex Mono", monospace';
   ctx.fillStyle = '#8e887e';
   ctx.fillText(leftTag, 198, 97);
@@ -240,7 +245,8 @@ export async function downloadScorecardPng(data: ShareSummaryData): Promise<void
   const url = URL.createObjectURL(blob);
   const link = document.createElement('a');
   link.href = url;
-  link.download = `lgtm-scorecard-${data.gradeLetter.toLowerCase()}-${data.score}.png`;
+  const langTag = getLanguageMeta(data.language).short.toLowerCase();
+  link.download = `lgtm-scorecard-${langTag}-${data.gradeLetter.toLowerCase()}-${data.score}.png`;
   document.body.appendChild(link);
   link.click();
   document.body.removeChild(link);

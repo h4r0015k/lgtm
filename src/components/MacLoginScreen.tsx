@@ -2,12 +2,13 @@ import { Show, createSignal, onCleanup, onMount } from 'solid-js';
 import { getRankForXp, readCareerProfile } from '../lib/careerProfile';
 import { getReviewerInitials } from '../lib/reviewerProfile';
 import { DESK_THEMES } from '../three/deskThemes';
-import type { GameMode, SetupId } from '../types/setup';
+import { getLanguageMeta, type GameMode, type LanguageId, type SetupId } from '../types/setup';
 import { WALLPAPER_STYLES } from './MacIdleScreen';
 import { DeskBackButton } from './review/DeskBackButton';
 
 export interface MacLoginScreenProps {
   setup: SetupId;
+  language: LanguageId;
   gameMode: GameMode;
   initialName: string;
   compact?: boolean;
@@ -69,6 +70,9 @@ export function MacLoginScreen(props: MacLoginScreenProps) {
             }`}
           >
             prod-core &middot; {props.gameMode === 'release' ? 'Release Week' : 'Endless'}
+          </span>
+          <span class="rounded border border-white/12 bg-black/35 px-1.5 py-0.5 font-mono text-[11px] leading-none text-[#aba59a]">
+            {getLanguageMeta(props.language).short}
           </span>
         </div>
         <span

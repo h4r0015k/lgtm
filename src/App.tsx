@@ -54,6 +54,12 @@ function readStoredSetup(): SetupId {
   return 'loft';
 }
 
+function readStoredLanguage(): LanguageId {
+  const val = localStorage.getItem(LANG_KEY);
+  if (val === 'go' || val === 'python' || val === 'ts') return val;
+  return 'ts';
+}
+
 function dismissBootLoader(): void {
   const loader = document.getElementById('boot-loader');
   if (!loader || loader.classList.contains('is-hidden')) return;
@@ -83,7 +89,7 @@ export default function App() {
   const initialShared =
     typeof window !== 'undefined' ? decodeScoreFromSearch(window.location.search) : null;
   const [setup, setSetup] = createSignal<SetupId>(readStoredSetup());
-  const [language, setLanguage] = createSignal<LanguageId>('ts');
+  const [language, setLanguage] = createSignal<LanguageId>(readStoredLanguage());
   const [cameraMode, setCameraMode] = createSignal<CameraMode>(initialShared ? 'focus' : 'menu');
   const [gameMode, setGameMode] = createSignal<GameMode>('release');
   const [sharedScore, setSharedScore] = createSignal<SharedScorePayload | null>(initialShared);
@@ -127,7 +133,6 @@ export default function App() {
   };
 
   const selectLanguage = (lang: LanguageId) => {
-    if (lang !== 'ts') return;
     unlockAudio();
     playKeyThock('click');
     scene?.pulseKeys(1);
@@ -180,9 +185,13 @@ export default function App() {
     setCameraMode('menu');
   };
 
-  const playSharedChallenge = (mode: GameMode) => {
+  const playSharedChallenge = (mode: GameMode, sharedLang?: LanguageId) => {
     clearScoreQueryParam();
     setSharedScore(null);
+    if (sharedLang) {
+      setLanguage(sharedLang);
+      localStorage.setItem(LANG_KEY, sharedLang);
+    }
     startGame(mode);
   };
 
@@ -272,6 +281,7 @@ export default function App() {
               cameraMode={cameraMode()}
               screenAwake={screenAwake()}
               setup={setup()}
+              language={language()}
               gameMode={gameMode()}
               reviewerName={reviewerName()}
               resolvedReviewerName={resolvedReviewerName()}
@@ -409,9 +419,9 @@ export default function App() {
       class="relative h-[100dvh] w-screen overflow-hidden bg-[#161310]"
     >
       <section class="sr-only" aria-label="About LGTM?">
-        <h2>LGTM? — Interactive TypeScript Code Review Game</h2>
+        <h2>LGTM? — Interactive TypeScript, Go, and Python Code Review Game</h2>
         <p>
-          Review realistic AI-generated TypeScript pull requests across Release Week and Endless modes.
+          Review realistic AI-generated TypeScript, Go, and Python pull requests across Release Week and Endless modes.
           Spot subtle production bugs in security, async handling, concurrency, state management, logic,
           and testing before Friday&apos;s 5 PM deploy freeze, challenge Round 2 follow-up commits,
           chain fast reviews inside the Hot Window, and inspect every diff in the post-run audit log.
@@ -452,6 +462,7 @@ export default function App() {
                   fallback={
                     <MacLoginScreen
                       setup={setup()}
+                      language={language()}
                       gameMode={gameMode()}
                       initialName={reviewerName()}
                       compact
@@ -463,6 +474,7 @@ export default function App() {
                 >
                   <ReviewWorkbench
                     setup={setup()}
+                    language={language()}
                     gameMode={gameMode()}
                     reviewerName={resolvedReviewerName()}
                     compact

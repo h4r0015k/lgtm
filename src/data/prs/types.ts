@@ -1,3 +1,5 @@
+import type { LanguageId } from '../../types/setup';
+
 export type PrTier = 1 | 2 | 3;
 
 export type PrVerdict = 'approve' | 'reject';
@@ -50,6 +52,7 @@ export interface PrScenario {
 export interface PullRequest {
   id: string;
   scenarioId: string;
+  language: LanguageId;
   tier: PrTier;
   title: string;
   author: string;

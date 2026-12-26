@@ -1,10 +1,11 @@
 import { Show } from 'solid-js';
-import type { GameMode } from '../../types/setup';
+import { getLanguageMeta, type GameMode, type LanguageId } from '../../types/setup';
 import { DeskBackButton } from './DeskBackButton';
 import { ProdStrikeDots } from './ProdStrikeDots';
 import { ProdUptimeMonitor } from './ProdUptimeMonitor';
 
 export interface ReviewTopBarProps {
+  language: LanguageId;
   gameMode: GameMode;
   finished: boolean;
   paused: boolean;
@@ -46,6 +47,9 @@ export function ReviewTopBar(props: ReviewTopBarProps) {
           <div class="flex items-center justify-between gap-2">
             <div class="flex min-w-0 items-center gap-2">
               <DeskBackButton label="Menu" onClick={() => props.onRequestExit()} />
+              <span class="shrink-0 rounded border border-white/12 bg-black/35 px-1.5 py-0.5 text-[10px] text-[#aba59a]">
+                {getLanguageMeta(props.language).short}
+              </span>
               <Show when={!props.finished} fallback={<span class="truncate text-[13px] text-[#d4cec3]">{modeLabel()}</span>}>
                 <span class="truncate text-[13px] text-[#b2aca0]">
                   PR #{props.prNumber}
@@ -115,7 +119,7 @@ export function ReviewTopBar(props: ReviewTopBarProps) {
         <span class="h-4 w-px bg-white/12" aria-hidden="true" />
         <span class="text-[15px] leading-none text-[#d4cec3]">{modeLabel()}</span>
         <span class="rounded border border-white/12 bg-black/35 px-2 py-0.5 text-[12px] text-[#aba59a]">
-          TS
+          {getLanguageMeta(props.language).short}
         </span>
         <Show when={props.round === 2 && !props.finished}>
           <span class="rounded border border-sky-400/45 bg-sky-500/18 px-2 py-0.5 text-[11px] font-semibold tracking-wider text-sky-200 uppercase">
